@@ -7,7 +7,7 @@ local Tracker = WE.Tracker
 local STRICT_PROXIMITY_RADIUS = 1.25
 
 -- 2: zones keyed by uiMapID (0.5.0). 3: quest-title / custom-pin cleanup (0.7.1).
-local SCHEMA_VERSION = 3
+local SCHEMA_VERSION = 4
 Tracker.SCHEMA_VERSION = SCHEMA_VERSION
 
 local function CountKeys(tbl)
@@ -365,6 +365,21 @@ local function MigrateToV3(db)
     end
 end
 
+-- Schema 4 (0.7.4): drops learned mapIDCache entries that could point at the
+-- wrong map (issue #12). An entry is kept only if this client still says the ID
+-- is a zone-level map whose name resolves to the same zone; everything else is
+-- relearned on the next visit.
+local function CleanMapIDCache(db)
+    local cache = db.mapIDCache
+    if type(cache) ~= "table" then db.mapIDCache = {} return end
+    for mapID, zoneKey in pairs(cache) do
+        local info = type(mapID) == "number" and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+        local keep = info and WE.IsLearnableMap(info) and type(zoneKey) == "string"
+            and WE:ResolveZoneKeyByName(info.name) == zoneKey
+        if not keep then cache[mapID] = nil end
+    end
+end
+
 -- Returns true only when the zone-key format changed (that is what the chat notice says).
 function Tracker:MigrateSavedVariables()
     local db = WorldExplorerDB
@@ -379,6 +394,9 @@ function Tracker:MigrateSavedVariables()
     end
     if from < 3 then
         MigrateToV3(db)
+    end
+    if from < 4 then
+        CleanMapIDCache(db)
     end
     db.schemaVersion = SCHEMA_VERSION
     return from < 2

@@ -31,6 +31,24 @@ local function Print(key, ...)
     DEFAULT_CHAT_FRAME:AddMessage(select("#", ...) > 0 and string.format(WE:L(key), ...) or WE:L(key))
 end
 
+-- Modules whose Init() threw: their Refresh/Update calls are skipped so a
+-- broken module does not spam errors every frame.
+WE.failedModules = {}
+
+local function SafeInit(name)
+    local mod = WE[name]
+    local ok, err = pcall(function() mod:Init() end)
+    if not ok then
+        WE.failedModules[name] = true
+        DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("moduleInitFailed"), name, tostring(err)))
+    end
+    return ok
+end
+
+local function Alive(name)
+    return WE[name] ~= nil and not WE.failedModules[name]
+end
+
 local HELP_KEYS = {
     "helpOptions", "helpJournal", "helpZones", "helpQuests", "helpStatus", "helpAddPin",
     "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpLock",
@@ -54,7 +72,7 @@ SlashCmdList["WORLDEXPLORER"] = function(msg)
     local cmd, arg = raw:match("^(%S+)%s*(.-)$")
     cmd = (cmd or ""):lower()
 
-    if cmd == "" or cmd == "options" or cmd == "config" or cmd == "settings" then
+    if (cmd == "" or cmd == "options" or cmd == "config" or cmd == "settings") and Alive("Settings") then
         WE.Settings:Open()
     elseif cmd == "journal" or cmd == "j" then
         WE.Journal:Toggle()
@@ -119,7 +137,7 @@ eventFrame:SetScript("OnUpdate", function(self, elapsed)
         if WE.Tracker then
             WE.Tracker:CheckProximityToPins()
         end
-        if WE.MapPins then
+        if Alive("MapPins") then
             WE.MapPins:UpdateCompass()
         end
     end
@@ -129,11 +147,12 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
         InitSavedVariables()
         local migrated = WE.Tracker:MigrateSavedVariables()
-        WE.UI:Init()
-        WE.MapPins:Init()
-        WE.Settings:Init()
+        -- One broken module must not take /we and the rest of the addon down (issue #13).
+        SafeInit("UI")
+        SafeInit("MapPins")
+        SafeInit("Settings")
         WE.ready = true
-        WE.MinimapButton:Init()
+        SafeInit("MinimapButton")
         DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("addonLoaded"), WE.version))
         if migrated then
             DEFAULT_CHAT_FRAME:AddMessage(WE:L("dataMigrated"))
@@ -142,11 +161,11 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED_INDOORS" then
         WE.Tracker:RecordCurrentLocation()
-        WE.UI:Refresh()
-        WE.MapPins:Refresh()
+        if Alive("UI") then WE.UI:Refresh() end
+        if Alive("MapPins") then WE.MapPins:Refresh() end
     elseif event == "QUEST_TURNED_IN" then
         -- QUEST_TURNED_IN args are questID, xpReward, moneyReward: there is no title.
         WE.Tracker:RecordQuestTurnIn(arg1)
-        WE.UI:Refresh()
+        if Alive("UI") then WE.UI:Refresh() end
     end
 end)

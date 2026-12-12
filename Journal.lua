@@ -87,14 +87,7 @@ end
 ---------------------------------------------------------------------------
 
 function Journal:GetZoneMapID(zoneKey)
-    local meta = WE:GetZoneMeta(zoneKey)
-    if meta and meta.mapIDs and meta.mapIDs[1] then return meta.mapIDs[1] end
-    local id = tonumber(zoneKey:match("^map:(%d+)$"))
-    if id then return id end
-    for cachedID, k in pairs(WorldExplorerDB.mapIDCache or {}) do
-        if k == zoneKey then return cachedID end
-    end
-    return nil
+    return WE:GetZoneMapID(zoneKey)
 end
 
 function Journal:OpenOnMap(zoneKey)

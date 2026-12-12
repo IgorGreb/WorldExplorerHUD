@@ -821,6 +821,15 @@ local function GetMapInfoSafe(mapID)
     return nil
 end
 
+-- Only zone-level maps may be learned: a continent, parent or micro map that
+-- happens to share a zone's name must never end up in the account-wide cache,
+-- or pins would be drawn with the wrong coordinates forever (issue #12).
+local function IsLearnableMap(info)
+    if not (info and Enum and Enum.UIMapType) then return false end
+    return info.mapType == Enum.UIMapType.Zone
+end
+WE.IsLearnableMap = IsLearnableMap -- exposed for the schema 4 migration and tests
+
 local function ResolveSingleMap(mapID, info)
     local byName = info and WE:ResolveZoneKeyByName(info.name) or nil
     local static = mapIDIndex[mapID]
@@ -828,7 +837,7 @@ local function ResolveSingleMap(mapID, info)
     -- else on this client/server.
     if byName then
         local cache = LearnedCache()
-        if cache and not static then cache[mapID] = byName end
+        if cache and not static and IsLearnableMap(info) then cache[mapID] = byName end
         return byName
     end
     if static then return static end
@@ -897,20 +906,56 @@ function WE:GetCurrentZone()
     }
 end
 
+-- Does the client's map `mapID` really show the zone `zoneKey`?
+--   true  - its name resolves to this zone;
+--   false - it is not a zone-level map, or its name resolves to another zone;
+--   nil   - cannot tell (no C_Map, unknown ID, or a localized name the database
+--           does not know - normal on non-English clients).
+local function MapMatchesZone(mapID, zoneKey)
+    local info = GetMapInfoSafe(mapID)
+    if not info then return nil end
+    if Enum and Enum.UIMapType and info.mapType and info.mapType ~= Enum.UIMapType.Zone then
+        return false
+    end
+    local byName = info.name and info.name ~= "" and WE:ResolveZoneKeyByName(info.name) or nil
+    if byName == nil then return nil end
+    return byName == zoneKey
+end
+
+-- The uiMapID to open or name for a stored zone key (issue #11).
+-- A static ID is used only if this client confirms it by name; otherwise a
+-- learned ID is preferred; "map:<id>" keys carry their own ID.
+function WE:GetZoneMapID(zoneKey)
+    if not zoneKey then return nil end
+    local direct = tonumber(zoneKey:match("^map:(%d+)$"))
+    if direct then return direct end
+
+    local meta = self:GetZoneMeta(zoneKey)
+    local statics = meta and meta.mapIDs or {}
+    local unverified
+    for _, id in ipairs(statics) do
+        local ok = MapMatchesZone(id, zoneKey)
+        if ok then return id end
+        if ok == nil and not unverified then unverified = id end
+    end
+
+    local cache = WorldExplorerDB and WorldExplorerDB.mapIDCache
+    local best
+    for cachedID, k in pairs(cache or {}) do
+        if k == zoneKey and MapMatchesZone(cachedID, zoneKey) ~= false then
+            if not best or cachedID < best then best = cachedID end -- deterministic
+        end
+    end
+    if best then return best end
+
+    -- Nothing confirmed, nothing contradicted: trust the static ID.
+    return unverified
+end
+
 -- Localized display name for a stored zone key.
 function WE:GetZoneDisplayName(zoneKey)
     if not zoneKey then return "?" end
-    local meta = self:GetZoneMeta(zoneKey)
-    local id = meta and meta.mapIDs and meta.mapIDs[1]
-    if not id then
-        id = tonumber(zoneKey:match("^map:(%d+)$"))
-        if not id and WorldExplorerDB and WorldExplorerDB.mapIDCache then
-            for cachedID, k in pairs(WorldExplorerDB.mapIDCache) do
-                if k == zoneKey then id = cachedID break end
-            end
-        end
-    end
-    local info = GetMapInfoSafe(id)
+    local info = GetMapInfoSafe(self:GetZoneMapID(zoneKey))
     if info and info.name and info.name ~= "" then return info.name end
     local acc = WorldExplorerDB and WorldExplorerDB.account and WorldExplorerDB.account.zones and WorldExplorerDB.account.zones[zoneKey]
     if acc and acc.displayName then return acc.displayName end

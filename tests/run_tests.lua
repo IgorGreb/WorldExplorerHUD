@@ -576,7 +576,7 @@ local v2 = {
 chat = {}
 load(v2); fire("ADDON_LOADED", "WorldExplorerHUD")
 local ez = WorldExplorerDB.account.zones["Elwynn Forest"]
-check(WorldExplorerDB.schemaVersion == 3, "schema 2 -> 3")
+check(WorldExplorerDB.schemaVersion == WE.Tracker.SCHEMA_VERSION, "schema 2 -> current")
 check(ez.questTitles[783] == nil and ez.questTitles[7] == "Report to Goldshire", "numeric quest titles dropped, real ones kept")
 check(WorldExplorerDB.characters["Alice-Forever"].zones["Elwynn Forest"].questTitles[783] == nil, "character numeric title dropped")
 check(ez.customPins[1].name == "Goldshire *" and ez.customPins[2].name == "Camp", "colliding custom pin renamed, other kept")
@@ -622,6 +622,86 @@ goTo(1429, 0.10, 0.10, "")
 tick()
 check(not WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Goldshire"], "database Goldshire not completed by 'goldshire *'")
 check(WE:L("extraAreasLabel"):find("%", 1, true) == nil, "extraAreasLabel has no stray %")
+
+---------------------------------------------------------------- 14. 0.7.4 fixes
+-- #12: only zone-level maps are learned
+load(nil); fire("ADDON_LOADED", "WorldExplorerHUD")
+maps[3100] = { name = "Isle of Zefris", mapType = 2, parentMapID = 947 } -- continent with a zone's name
+maps[3101] = { name = "Isle of Zefris", mapType = 5, parentMapID = 2001 } -- micro map with a zone's name
+WE:ResolveZoneKeyByMapID(3100, true)
+WE:ResolveZoneKeyByMapID(3101)
+check(WorldExplorerDB.mapIDCache[3100] == nil, "continent map with a zone name is not learned")
+check(WorldExplorerDB.mapIDCache[3101] == nil, "micro map with a zone name is not learned")
+WE:ResolveZoneKeyByMapID(2001)
+check(WorldExplorerDB.mapIDCache[2001] == "Isle of Zefris", "zone-level map still learned")
+
+-- #12: schema 3 -> 4 drops suspicious cache entries, keeps valid ones
+local v3 = {
+    schemaVersion = 3,
+    account = { zones = { ["Elwynn Forest"] = { discoveredSubzones = { ["Goldshire"] = true }, extraSubzones = {},
+        completedQuests = {}, questTitles = {}, secretsFound = {}, learnedPins = {}, customPins = {} } } },
+    characters = {},
+    mapIDCache = { [2001] = "Isle of Zefris", [3100] = "Isle of Zefris", [3101] = "Isle of Zefris",
+        [1415] = "Elwynn Forest", [7777] = "Mulgore", [2002] = "Mulgore", bogus = "Isle of Zefris" },
+}
+chat = {}
+load(v3); fire("ADDON_LOADED", "WorldExplorerHUD")
+local cache = WorldExplorerDB.mapIDCache
+check(WorldExplorerDB.schemaVersion == 4, "schema 3 -> 4")
+check(cache[2001] == "Isle of Zefris", "valid learned zone kept")
+check(count(cache) == 1, "suspicious cache entries dropped (left " .. count(cache) .. ")")
+check(WorldExplorerDB.account.zones["Elwynn Forest"].discoveredSubzones["Goldshire"], "progress untouched by cache cleanup")
+local notice = false
+for _, m in ipairs(chat) do if m:find("upgraded") then notice = true end end
+check(not notice, "no zone-format notice for schema 3 -> 4")
+
+-- #11: one GetZoneMapID that verifies static IDs by name
+check(WE:GetZoneMapID("Elwynn Forest") == 1429, "static ID with a localized (unknown) name is kept")
+maps[1453].name = "Stormwind City"
+check(WE:GetZoneMapID("map:1453") == 1453, "map key unaffected")
+maps[1415].name = "Elwynn Forest" -- a continent sharing the name never wins
+check(WE:GetZoneMapID("Elwynn Forest") == 1429, "static zone ID still chosen")
+maps[1415].name = "Східні королівства"
+check(WE.Journal:GetZoneMapID("Elwynn Forest") == 1429, "Journal uses the shared resolver")
+check(WE:GetZoneMapID("map:1453") == 1453, "map:<id> key")
+check(WE:GetZoneMapID("Isle of Zefris") == 2001, "custom zone from learned cache")
+check(WE:GetZoneMapID("Westfall") == 1436, "unverifiable static ID (no client info) still used")
+maps[1436] = { name = "Westfall", mapType = 3, parentMapID = 1415 }
+check(WE:GetZoneMapID("Westfall") == 1436, "static ID confirmed by name")
+maps[1436] = { name = "Duskwood", mapType = 3, parentMapID = 1415 } -- static ID means another zone here
+check(WE:GetZoneMapID("Westfall") == nil, "static ID naming another zone is rejected")
+check(WE:GetZoneDisplayName("Westfall") == "Westfall", "display name does not show the wrong zone")
+maps[3200] = { name = "Westfall", mapType = 3, parentMapID = 1415 }
+WE:ResolveZoneKeyByMapID(3200)
+check(WorldExplorerDB.mapIDCache[3200] == "Westfall", "real Westfall ID learned")
+check(WE:GetZoneMapID("Westfall") == 3200, "learned ID preferred over a wrong static ID")
+WE.Journal:OpenOnMap("Westfall")
+check(state.viewMap == 3200, "Journal opens the right map")
+maps[1436], maps[3100], maps[3101], maps[3200], state.viewMap = nil, nil, nil, nil, nil
+
+-- #13: one module failing in Init does not kill the addon
+for _, mod in ipairs({ "UI", "MapPins", "Settings" }) do
+    chat = {}
+    load(nil)
+    WE[mod].Init = function() error("boom-" .. mod) end
+    local okLoad = pcall(fire, "ADDON_LOADED", "WorldExplorerHUD")
+    check(okLoad, mod .. ": ADDON_LOADED survives a failing Init")
+    check(WE.ready, mod .. ": addon still ready")
+    local named = false
+    for _, m in ipairs(chat) do if m:find(mod, 1, true) and m:find("boom-" .. mod, 1, true) then named = true end end
+    check(named, mod .. ": chat error names the module")
+    check(WE.failedModules[mod], mod .. ": marked as failed")
+    chat = {}
+    check(pcall(SlashCmdList.WORLDEXPLORER, "status"), mod .. ": /we status works")
+    check(#chat > 0, mod .. ": /we status prints")
+    check(pcall(SlashCmdList.WORLDEXPLORER, ""), mod .. ": bare /we does not error")
+    check(pcall(goTo, 1429, 0.5, 0.5, ""), mod .. ": zone change does not error")
+    check(pcall(tick), mod .. ": OnUpdate does not error")
+    check(pcall(fire, "QUEST_TURNED_IN", 7, 0, 0), mod .. ": quest turn-in does not error")
+end
+load(nil)
+WE.MinimapButton.Init = function() error("boom-minimap") end
+check(pcall(fire, "ADDON_LOADED", "WorldExplorerHUD") and WE.ready, "failing minimap button does not break load")
 
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

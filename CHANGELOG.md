@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4
+- **Fixed:** the addon could remember the wrong map for a zone (for example a continent or a cave map with the same name) and then draw pins in the wrong places for good. Only real zone maps are remembered now, and wrong entries saved earlier are removed automatically (#12).
+- **Fixed:** the Explorer's Journal and the "target in another zone" text could open or name the wrong map. Both now use one lookup that checks the map against the client first (#11).
+- **Fixed:** if one part of the addon (HUD, map pins or settings) failed to start, every `/we` command silently stopped working. Now the rest keeps working and the chat shows which part failed and why (#13).
+- Saved data schema 4: upgraded automatically on first login, nothing to do.
+
 ## 0.7.3
 - **Removed:** sharing custom pins as a text string (`/we share`, `/we export`, `/we import` and the settings button). Custom pins themselves stay: `/we addpin Name` and Shift+Right-Click to delete. Pins imported earlier are kept.
 

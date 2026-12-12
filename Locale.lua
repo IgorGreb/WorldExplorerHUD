@@ -120,6 +120,7 @@ local Strings = {
         trackingReached = "|cff33ff99[WorldExplorer]|r Target reached: |cffffd100%s|r. Tracking finished.",
         unmarkedAllChars = "|cff33ff99[WorldExplorer]|r |cffffd100%s|r unmarked for all characters (account scope).",
         dataMigrated = "|cff33ff99[WorldExplorer]|r Saved data upgraded to the new format (zones are now tracked by map ID).",
+        moduleInitFailed = "|cffff5555[WorldExplorer]|r Module |cffffd100%s|r failed to start: %s. Other features and /we commands keep working; please report this error.",
 
         discoveredTag = "|cff1eff00[Explored]|r Already visited.",
         unexploredTag = "|cffffaa00[Unexplored]|r Visit this point to explore.",
@@ -279,6 +280,7 @@ local Strings = {
         trackingReached = "|cff33ff99[WorldExplorer]|r Ціль досягнута: |cffffd100%s|r. Відстеження завершено.",
         unmarkedAllChars = "|cff33ff99[WorldExplorer]|r Позначку |cffffd100%s|r знято для всіх персонажів (режим акаунта).",
         dataMigrated = "|cff33ff99[WorldExplorer]|r Збережені дані оновлено до нового формату (зони тепер відстежуються за ID карти).",
+        moduleInitFailed = "|cffff5555[WorldExplorer]|r Модуль |cffffd100%s|r не запустився: %s. Інші функції та команди /we працюють; будь ласка, повідомте про цю помилку.",
 
         discoveredTag = "|cff1eff00[Досліджено]|r Вже відвідано.",
         unexploredTag = "|cffffaa00[Не досліджено]|r Завітайте сюди, щоб дослідити.",

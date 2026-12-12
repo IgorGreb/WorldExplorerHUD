@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3
 - **Removed:** sharing custom pins as a text string (`/we share`, `/we export`, `/we import` and the settings button). Custom pins themselves stay: `/we addpin Name` and Shift+Right-Click to delete. Pins imported earlier are kept.
 
 ## 0.7.2

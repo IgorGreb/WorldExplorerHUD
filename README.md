@@ -48,9 +48,5 @@ lua5.1 tests/hbd_smoke.lua       # перевірка справжньої HereB
    Workflow `Release` прожене luacheck і тести, збере zip (версія з тегу замість `@project-version@`)
    і завантажить його на GitHub Releases, CurseForge та Wago.
 
-## Формат рядка точок
-`!WEP1!<зона>~<x>~<y>~<назва>;...!<контрольна сума>` — зона задається ключем бази або `map:<uiMapID>`,
-тому рядки працюють на клієнтах з будь-якою мовою.
-
 ## Ліцензія
 All Rights Reserved — див. [LICENSE](LICENSE). Бібліотеки в `Libs/` мають власні ліцензії.

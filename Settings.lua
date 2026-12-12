@@ -117,18 +117,16 @@ function SettingsPanel:Init()
     h = Header(panel, "secTools", w)
     local b1 = Action(panel, "btnJournal", function() if WE.Journal then WE.Journal:Toggle(true) end end)
     b1:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -8)
-    local b2 = Action(panel, "btnPinShare", function() if WE.PinShare then WE.PinShare:ShowDialog() end end)
-    b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
     local b3 = Action(panel, "btnResetHUD", function()
         WorldExplorerCharDB.pos = nil
         if WE.UI then WE.UI:ResetPosition() end
         DEFAULT_CHAT_FRAME:AddMessage(WE:L("hudPositionReset"))
     end)
-    b3:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -6)
+    b3:SetPoint("LEFT", b1, "RIGHT", 8, 0)
     local b4 = Action(panel, "btnTestToast", function()
         if WE.Toast then WE.Toast:Show("area", "Goldshire", WE:L("toastArea"), string.format(WE:L("toastProgress"), "Elwynn Forest", 3, 6)) end
     end)
-    b4:SetPoint("LEFT", b3, "RIGHT", 8, 0)
+    b4:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -6)
 
     panel:SetScript("OnShow", function() SettingsPanel:Refresh() end)
 

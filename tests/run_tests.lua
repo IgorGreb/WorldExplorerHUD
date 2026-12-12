@@ -509,67 +509,25 @@ goTo(1436, wf[1].x / 100, wf[1].y / 100, "")
 check(zoneToasts == 1, "no repeated zone-complete toast")
 WE.Toast.Show = origShow
 
----------------------------------------------------------------- 12. pin sharing
+---------------------------------------------------------------- 12. custom pins
 local accZ = WorldExplorerDB.account.zones
-accZ["Westfall"].customPins = {
-    { name = "Camp ~ by the river; ok!", x = 12.345, y = 67.891 },
-    { name = "Табір |cffff0000червоний|r", x = 50, y = 50 },
-}
-local str, n = WE.PinShare:Export("Westfall")
-check(n == 2 and str:match("^!WEP1!"), "export produces versioned string")
-check(not str:find("|", 1, true), "export contains no raw pipe characters")
-local exportAll = WE.PinShare:Export(nil)
-check(exportAll and #exportAll > #str, "export all includes other zones")
--- import into a clean account
-local savedZones = accZ["Westfall"].customPins
+local savedPins = accZ["Westfall"].customPins
 accZ["Westfall"].customPins = {}
-local added, dupes, invalid = WE.PinShare:Import(str)
-check(added == 2 and dupes == 0 and invalid == 0, "import adds 2 pins")
-local names = {}
-for _, p in ipairs(accZ["Westfall"].customPins) do names[p.name] = p end
-check(names["Camp ~ by the river; ok!"] and math.abs(names["Camp ~ by the river; ok!"].x - 12.35) < 0.001, "special characters + coords round-trip")
-check(names["Табір червоний"] ~= nil, "UI escape codes stripped from names (Ukrainian text kept)")
+goTo(1436, 0.777, 0.777, "")
+WE.Tracker:AddCustomPin("Табір |cffff0000червоний|r")
+check(accZ["Westfall"].customPins[1] and accZ["Westfall"].customPins[1].name == "Табір червоний", "/we addpin strips UI escape codes (Ukrainian text kept)")
 check(WE.SanitizePinName("|TInterface\\Icons\\X:0|t|Hitem:1|h[Link]|h ok") == "[Link] ok", "textures/hyperlinks stripped")
 check(#WE.SanitizePinName(string.rep("ї", 40)) == 60, "long UTF-8 name cut on a character boundary")
-added, dupes = WE.PinShare:Import(str)
-check(added == 0 and dupes == 2, "re-import skips duplicates")
--- tampering & garbage
-local tampered = str:gsub("Camp", "Kamp", 1)
-local ok1, e1 = WE.PinShare:Import(tampered)
-check(ok1 == nil and e1 == WE:L("errChecksum"), "tampered string rejected")
-local ok2, e2 = WE.PinShare:Import("hello world")
-check(ok2 == nil and e2 == WE:L("errFormat"), "garbage rejected")
-local ok3, e3 = WE.PinShare:Import("!WEP9!x~1~1~a!0000")
-check(ok3 == nil and e3 == WE:L("errVersion"), "newer version rejected")
-local function mk(payload) return "!WEP1!" .. payload .. "!" .. WE.PinShare._Checksum(payload) end
-local a4, d4, i4 = WE.PinShare:Import(mk("Nowhere Land~10~10~X;Westfall~150~10~Y;Westfall~20.5~30.5~Good"))
-check(a4 == 1 and i4 == 2, "invalid zone / out-of-range coords counted as invalid")
-local big = {}
-for i = 1, 501 do big[i] = "Westfall~" .. (i % 100) .. "~1~P" .. i end
-local a5, e5 = WE.PinShare:Import(mk(table.concat(big, ";")))
-check(a5 == nil and e5:find("500"), "more than 500 pins rejected")
-local a6 = WE.PinShare:Import("  " .. str .. "\n")
-check(a6 == 0, "surrounding whitespace/newline tolerated")
--- dialog
-WE.PinShare:ShowDialog()
-local dlg = WE.PinShare:GetDialog()
-state.mapID = 1436; WE.PinShare:FillExport(false)
-check(dlg.edit:GetText():match("^!WEP1!"), "dialog export fills edit box")
-dlg.edit:SetText(mk("Westfall~77~77~FromFriend"))
-WE.PinShare:ImportFromDialog()
-local fromFriend = false
-for _, p in ipairs(accZ["Westfall"].customPins) do if p.name == "FromFriend" then fromFriend = true end end
-check(fromFriend and dlg.edit:GetText() == "", "dialog import works")
+check(WE.PinShare == nil, "pin sharing module removed")
+check(pcall(SlashCmdList.WORLDEXPLORER, "share"), "/we share no longer errors (falls back to help)")
 -- shift+right-click deletes a custom pin on the world map
 WorldMapFrame.shown = true; state.viewMap = 1436; WE.MapPins:Refresh()
-local cp = WorldPins(function(b) return b.kind == "custom" and b.pointKey == "FromFriend" end)[1]
-check(cp ~= nil, "imported pin visible on map")
+local cp = WorldPins(function(b) return b.kind == "custom" and b.pointKey == "Табір червоний" end)[1]
+check(cp ~= nil, "custom pin visible on map")
 ShiftDown = true; cp.scripts.OnClick(cp, "RightButton"); ShiftDown = false
-local still = false
-for _, p in ipairs(accZ["Westfall"].customPins) do if p.name == "FromFriend" then still = true end end
-check(not still and #WorldPins(function(b) return b.pointKey == "FromFriend" end) == 0, "shift+right-click deletes custom pin")
+check(#accZ["Westfall"].customPins == 0 and #WorldPins(function(b) return b.kind == "custom" end) == 0, "shift+right-click deletes custom pin")
 WorldMapFrame.shown = false
-accZ["Westfall"].customPins = savedZones
+accZ["Westfall"].customPins = savedPins
 
 ---------------------------------------------------------------- 13. LibDBIcon backend when available
 UseMockDBIcon = true
@@ -650,13 +608,11 @@ local renamed
 for _, p in ipairs(ez.customPins) do if p.name == "goldshire *" then renamed = p end end
 check(renamed ~= nil, "/we addpin with a database point name gets a suffix (case-insensitive)")
 check(chat[#chat] and chat[#chat]:find("goldshire *", 1, true), "rename notice printed")
-local function mk2(payload) return "!WEP1!" .. payload .. "!" .. WE.PinShare._Checksum(payload) end
-local imp = mk2("Elwynn Forest~20~20~Tower of Azora")
-check(WE.PinShare:Import(imp) == 1, "import of a colliding name adds a pin")
-local importedRenamed = false
-for _, p in ipairs(ez.customPins) do if p.name == "Tower of Azora *" then importedRenamed = true end end
-check(importedRenamed, "imported pin renamed")
-check(WE.PinShare:Import(imp) == 0, "re-import of the same pin is a duplicate")
+goTo(1429, 0.20, 0.20, "")
+WE.Tracker:AddCustomPin("Tower of Azora")
+local azoraRenamed = false
+for _, p in ipairs(ez.customPins) do if p.name == "Tower of Azora *" then azoraRenamed = true end end
+check(azoraRenamed, "second colliding pin renamed")
 goTo(1429, 0.20, 0.20, "")
 tick()
 local charZ = WE.Tracker:GetZoneRecords("Elwynn Forest")

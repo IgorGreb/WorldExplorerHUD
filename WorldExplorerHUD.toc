@@ -29,7 +29,6 @@ Toast.lua
 MapPins.lua
 MiniWidget.lua
 Journal.lua
-PinShare.lua
 MinimapButton.lua
 Settings.lua
 Core.lua

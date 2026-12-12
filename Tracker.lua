@@ -538,23 +538,6 @@ function Tracker:DiscoverPoint(ctx, pointKey, displayText, silent)
     return true
 end
 
--- Adds a custom pin to any zone. Returns true if added, false if it duplicates an
--- existing pin (same name, or practically the same spot).
-local MAX_PINS_PER_ZONE = 200
-function Tracker:AddCustomPinTo(zoneKey, name, x, y, displayName)
-    local _, accZone = self:EnsureZoneRecord(zoneKey, displayName)
-    if not accZone then return false end
-    if #accZone.customPins >= MAX_PINS_PER_ZONE then return false end
-    name = UniqueCustomName(zoneKey, name)
-    for _, p in ipairs(accZone.customPins) do
-        if p.name == name or (math.abs(p.x - x) < 0.3 and math.abs(p.y - y) < 0.3) then
-            return false
-        end
-    end
-    table.insert(accZone.customPins, { name = name, x = x, y = y })
-    return true
-end
-
 -- Deletes a custom pin and its discovery flags (unless a database point shares the name).
 function Tracker:RemoveCustomPin(zoneKey, name)
     local _, accZone = self:GetZoneRecords(zoneKey)

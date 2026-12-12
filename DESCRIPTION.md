@@ -6,14 +6,13 @@
 - **World map and minimap pins** — discovery points and secrets with tooltips, optional spoiler hints and right-click status toggling. Pins sit on the map's own layer and scale with zoom.
 - **Point tracking** — click a pin to track the distance in meters, feet or both. The target floats on the minimap edge and tracking ends automatically when you arrive.
 - **Discovery toasts** — a pop-up for every new area, secret and fully explored zone, showing zone progress. Toasts, sound and chat messages can be switched on and off separately.
-- **Custom pins and sharing** — add your own pins (`/we addpin Name`) and share them with friends as a single copy-paste string (`/we share`). Shift+Right-Click deletes a custom pin.
+- **Custom pins** — add your own pins at your position (`/we addpin Name`). Shift+Right-Click deletes a custom pin.
 - **Character or account-wide progress** — switch at any time. Unmarking a point on one character never erases another character's progress.
 - **Settings panel and minimap button** — everything can be configured without commands (Options → AddOns, or `/we`). Left-click the minimap button for the Journal, right-click for settings.
 
 ## Commands
 - `/we` — open settings
 - `/we journal` — Explorer's Journal
-- `/we share` — import / export custom pins
 - `/we zones` — list explored zones in chat
 - `/we quests` — turned-in quests in the current zone
 - `/we status` — summary for the current zone
@@ -39,14 +38,13 @@
 - **Точки на карті світу та мінікарті** — місця відкриттів і таємниці з підказками, зокрема необов'язковими спойлерами. Статус точки перемикається правим кліком. Точки лежать в окремому шарі карти й масштабуються разом із нею.
 - **Відстеження точки** — клацніть на точку, щоб бачити відстань до неї в метрах, футах або в обох одиницях. Ціль видно на краю мінікарти, а відстеження завершується саме, щойно ви доходите до місця.
 - **Сповіщення про відкриття** — спливаюче вікно з прогресом зони для кожного нового місця, таємниці та повністю дослідженої зони. Сповіщення, звук і повідомлення в чаті вмикаються окремо.
-- **Власні точки та обмін ними** — створюйте власні точки (`/we addpin Назва`) і діліться ними з друзями одним рядком для копіювання (`/we share`). Shift+ПКМ видаляє власну точку.
+- **Власні точки** — створюйте власні точки там, де ви стоїте (`/we addpin Назва`). Shift+ПКМ видаляє власну точку.
 - **Прогрес персонажа або всього акаунта** — перемикайтеся будь-коли. Якщо зняти позначку на одному персонажі, прогрес інших не зміниться.
 - **Панель налаштувань і кнопка біля мінікарти** — усе налаштовується без команд (Options → AddOns або `/we`). Лівий клік по кнопці відкриває Журнал, правий — налаштування.
 
 ### Команди
 - `/we` — відкрити налаштування
 - `/we journal` — Журнал дослідника
-- `/we share` — імпорт / експорт власних точок
 - `/we zones` — список досліджених зон у чаті
 - `/we quests` — здані квести в поточній зоні
 - `/we status` — підсумок по поточній зоні

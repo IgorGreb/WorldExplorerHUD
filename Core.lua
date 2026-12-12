@@ -32,7 +32,7 @@ local function Print(key, ...)
 end
 
 local HELP_KEYS = {
-    "helpOptions", "helpJournal", "helpShare", "helpZones", "helpQuests", "helpStatus", "helpAddPin",
+    "helpOptions", "helpJournal", "helpZones", "helpQuests", "helpStatus", "helpAddPin",
     "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpLock",
     "helpHints", "helpAccount", "helpCommands",
 }
@@ -58,9 +58,6 @@ SlashCmdList["WORLDEXPLORER"] = function(msg)
         WE.Settings:Open()
     elseif cmd == "journal" or cmd == "j" then
         WE.Journal:Toggle()
-    elseif cmd == "share" or cmd == "export" or cmd == "import" then
-        WE.PinShare:ShowDialog()
-        if cmd == "export" then WE.PinShare:FillExport(arg:lower() == "all") end
     elseif TOGGLES[cmd] then
         WE.Options:Toggle(TOGGLES[cmd], true)
     elseif cmd == "toggle" then

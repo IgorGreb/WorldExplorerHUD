@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Removed:** sharing custom pins as a text string (`/we share`, `/we export`, `/we import` and the settings button). Custom pins themselves stay: `/we addpin Name` and Shift+Right-Click to delete. Pins imported earlier are kept.
+
 ## 0.7.2
 - **Fixed:** hovering the HUD widget (and `/we quests`) could throw a Lua error ("attempt to compare string with number"). The addon saved a quest's XP reward as its title; quest titles are now read from the game client, and the bad entries already saved are cleaned up automatically.
 - **Fixed:** a custom pin with the same name as a map discovery point (added with `/we addpin` or imported) could mark that discovery point as explored. Such pins now get a " *" suffix (e.g. "Goldshire *"); existing ones are renamed once.

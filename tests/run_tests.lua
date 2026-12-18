@@ -679,6 +679,35 @@ WE.Journal:OpenOnMap("Westfall")
 check(state.viewMap == 3200, "Journal opens the right map")
 maps[1436], maps[3100], maps[3101], maps[3200], state.viewMap = nil, nil, nil, nil, nil
 
+-- flying over an area does not explore it (the game only opens it on the ground)
+load(nil)
+fire("ADDON_LOADED", "WorldExplorerHUD")
+local flying, onTaxi = true, false
+IsFlying = function() return flying end
+UnitOnTaxi = function() return onTaxi end
+goTo(1429, 0.482, 0.415, "Northshire Valley")
+tick()
+local fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not (fz and fz.discoveredSubzones["Northshire Valley"]), "flying: point not marked")
+goTo(1429, 0.30, 0.30, "Some Farm")
+tick()
+fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not (fz and fz.extraSubzones["Some Farm"]), "flying: extra subzone not marked")
+flying, onTaxi = false, true
+goTo(1429, 0.482, 0.415, "Northshire Valley")
+tick()
+fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not (fz and fz.discoveredSubzones["Northshire Valley"]), "flight path: point not marked")
+onTaxi = false
+state.x, state.y, state.subText = 0.30, 0.30, "Some Farm" -- landed, no zone event
+tick()
+fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(fz and fz.extraSubzones["Some Farm"], "after landing: extra subzone marked on the next tick")
+state.x, state.y, state.subText = 0.482, 0.415, "Northshire Valley"
+tick()
+check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Northshire Valley"], "on foot: point marked")
+IsFlying, UnitOnTaxi = nil, nil
+
 -- #13: one module failing in Init does not kill the addon
 for _, mod in ipairs({ "UI", "MapPins", "Settings" }) do
     chat = {}

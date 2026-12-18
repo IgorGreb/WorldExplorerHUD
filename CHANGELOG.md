@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.5
+- **Fixed:** areas were marked as explored (with a toast and the map pin turning green) while you only flew over them on a flying mount or a flight path, although the game itself leaves those areas closed on the map until you walk or ride there. Nothing is marked from the air now; as soon as you land, the area you are in is checked again.
+
 ## 0.7.4
 - **Fixed:** the addon could remember the wrong map for a zone (for example a continent or a cave map with the same name) and then draw pins in the wrong places for good. Only real zone maps are remembered now, and wrong entries saved earlier are removed automatically (#12).
 - **Fixed:** the Explorer's Journal and the "target in another zone" text could open or name the wrong map. Both now use one lookup that checks the map against the client first (#11).

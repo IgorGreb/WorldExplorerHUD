@@ -599,7 +599,32 @@ local function Dist(px, py, x, y)
     return math.sqrt(dx * dx + dy * dy)
 end
 
+-- The game only explores an area when you are on the ground: flying over it
+-- (flying mount, flight path) leaves the map closed, while the subzone text and
+-- the map position still change. So nothing is marked from the air; the game's
+-- own explored-map data (SyncFogOfWarOverlays) is still read.
+function Tracker:CanDiscoverHere()
+    if IsFlying then
+        local ok, flying = pcall(IsFlying)
+        if ok and flying then return false end
+    end
+    if UnitOnTaxi then
+        local ok, onTaxi = pcall(UnitOnTaxi, "player")
+        if ok and onTaxi then return false end
+    end
+    return true
+end
+
 function Tracker:CheckProximityToPins(ctx)
+    if not self:CanDiscoverHere() then
+        self.deferredLocation = true
+        return
+    end
+    if self.deferredLocation then
+        -- landed: catch up on what was skipped in the air (extra subzones included)
+        self.deferredLocation = nil
+        return self:RecordCurrentLocation()
+    end
     ctx = ctx or WE:GetCurrentZone()
     if not ctx then return end
 
@@ -664,6 +689,12 @@ function Tracker:RecordCurrentLocation()
     if ctx.mapID then
         self:SyncFogOfWarOverlays(ctx.mapID, ctx.key)
     end
+
+    if not self:CanDiscoverHere() then
+        self.deferredLocation = true
+        return
+    end
+    self.deferredLocation = nil
 
     local subZone = GetSubZoneText()
     if subZone and subZone ~= "" and not WE:FindDiscoveryPoint(ctx.meta, subZone) then

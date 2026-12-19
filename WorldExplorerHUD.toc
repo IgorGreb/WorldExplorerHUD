@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 11509, 20506
 ## Title: World Explorer HUD |cffffd100[EN / UA]|r
 ## Title-ukUA: World Explorer HUD |cffffd100[EN / UA]|r
 ## Notes: Tracks explored zones, subzones, map pins, secrets, and turned-in quests with English and Ukrainian support.

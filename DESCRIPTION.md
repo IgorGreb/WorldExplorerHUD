@@ -1,5 +1,7 @@
 **WorldExplorer HUD** is a lightweight exploration tracker for **WoW Forever**. It tracks discovered areas, zone secrets, map points of interest and turned-in quests, with an English 🇺🇸 (enUS) and Ukrainian 🇺🇦 (ukUA) interface.
 
+Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-world zones of Kalimdor and the Eastern Kingdoms; the two WoW Forever zones (Isle of Zefris, Mount Hyjal) are hidden, and Outland and the new TBC starting zones are not in the database yet.
+
 ## Features
 - **Exploration progress** — a movable HUD shows area, quest and secret progress for your current zone. Zones are recognised by map ID, so the addon works with any client language.
 - **Explorer's Journal** — every zone grouped by continent, with progress bars, a "hide unvisited" filter and click-to-open on the world map (`/we journal`).
@@ -31,6 +33,8 @@
 ## 🇺🇦 Українською
 
 **WorldExplorer HUD** — легкий аддон для відстеження дослідження світу в **WoW Forever**. Він фіксує відкриті місця, таємниці зон, цікаві точки на карті та здані квести. Інтерфейс англійською 🇺🇸 (enUS) та українською 🇺🇦 (ukUA).
+
+Також працює в **Classic Era** і **TBC Anniversary**. Там аддон охоплює старі зони Калімдору та Східних королівств; дві зони WoW Forever (Isle of Zefris, Mount Hyjal) приховано, а Позамежжя і нових стартових зон TBC у базі поки немає.
 
 ### Можливості
 - **Прогрес дослідження** — HUD, який можна перетягувати, показує прогрес поточної зони: відкриті місця, здані квести та знайдені таємниці. Зони розпізнаються за ID карти, тому аддон працює з клієнтом гри будь-якою мовою.

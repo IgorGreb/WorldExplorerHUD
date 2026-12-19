@@ -763,6 +763,27 @@ WE.ZoneAliases = {
     ["Zephras Isle"] = "Isle of Zefris",
 }
 
+-- Zones added by WoW Forever do not exist in Classic Era or TBC Anniversary.
+-- WOW_PROJECT_CAMELOT is the Forever client's project id. When the client does
+-- not say which game it is (WOW_PROJECT_ID missing), keep every zone.
+function WE.IsForeverClient()
+    if WOW_PROJECT_ID == nil then return true end
+    return WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+end
+
+if not WE.IsForeverClient() then
+    for key, meta in pairs(WE.ZoneData) do
+        if meta.category == "FOREVER_NEW" then
+            WE.ZoneData[key] = nil
+        end
+    end
+    for alias, key in pairs(WE.ZoneAliases) do
+        if not WE.ZoneData[key] then
+            WE.ZoneAliases[alias] = nil
+        end
+    end
+end
+
 local mapIDIndex = nil   -- [uiMapID] = zoneKey, from static mapIDs
 local nameIndex = nil    -- [lowercased name] = zoneKey, from keys, aliases and names_* fields
 

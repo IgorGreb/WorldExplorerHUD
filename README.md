@@ -1,9 +1,9 @@
 # World Explorer HUD
 
-Аддон для **WoW Forever** (Interface 16001): облік досліджених зон, місць, таємниць і зданих квестів.
+Аддон для **WoW Forever** (Interface 16001), також для **Classic Era** (11509) і **TBC Anniversary** (20506): облік досліджених зон, місць, таємниць і зданих квестів.
 Інтерфейс англійською та українською.
 
-*An exploration tracker for WoW Forever: explored areas, secrets and turned-in quests, in English and Ukrainian.*
+*An exploration tracker for WoW Forever (also Classic Era and TBC Anniversary): explored areas, secrets and turned-in quests, in English and Ukrainian.*
 
 Повний опис для CurseForge (EN + UA): [DESCRIPTION.md](DESCRIPTION.md).
 

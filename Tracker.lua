@@ -437,53 +437,70 @@ function Tracker:SyncCompletedQuests(zoneKey)
     return changed
 end
 
+-- Asks the game whether it has explored the spot (x, y in 0-100) on the map.
+-- true / false, or nil when the client cannot tell.
+-- Earlier versions compared the point with each explored texture's hitRect, but
+-- hitRect is the texture's whole bounding box, so points next to an explored area
+-- were marked as well.
+function Tracker:GameExploredAt(mapID, x, y)
+    if not (mapID and x and y and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition
+        and CreateVector2D) then
+        return nil
+    end
+    local ok, ids = pcall(C_MapExplorationInfo.GetExploredAreaIDsAtPosition, mapID, CreateVector2D(x / 100, y / 100))
+    if not ok then return nil end
+    return (type(ids) == "table" and #ids > 0) and true or false
+end
+
 function Tracker:SyncFogOfWarOverlays(mapID, zoneKey)
     if not mapID or not zoneKey then return false end
-    if not (C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures) then
-        return false
-    end
-
     local meta = WE:GetZoneMeta(zoneKey)
     if not meta or not meta.discoveryPoints then return false end
 
-    local explored = C_MapExplorationInfo.GetExploredMapTextures(mapID)
-    if not explored or #explored == 0 then return false end
-
-    local charZone, accZone = self:EnsureZoneRecord(zoneKey)
-    if not charZone then return false end
-
-    local mapW, mapH = 1002, 668
-    if C_Map and C_Map.GetMapArtSize then
-        local w, h = C_Map.GetMapArtSize(mapID)
-        if w and h and w > 0 and h > 0 then
-            mapW, mapH = w, h
-        end
-    end
-
+    local charZone, accZone
     local changed = false
     for _, pt in ipairs(meta.discoveryPoints) do
-        if not charZone.discoveredSubzones[pt.name] then
-            local px = (pt.x / 100) * mapW
-            local py = (pt.y / 100) * mapH
-
-            for _, tex in ipairs(explored) do
-                if tex.hitRect then
-                    local left = tex.hitRect.left or 0
-                    local right = tex.hitRect.right or 0
-                    local top = tex.hitRect.top or 0
-                    local bottom = tex.hitRect.bottom or 0
-                    if px >= left and px <= right and py >= top and py <= bottom then
-                        charZone.discoveredSubzones[pt.name] = true
-                        accZone.discoveredSubzones[pt.name] = true
-                        changed = true
-                        break
-                    end
+        if not (charZone and charZone.discoveredSubzones[pt.name]) then
+            local explored = self:GameExploredAt(mapID, pt.x, pt.y)
+            if explored == nil then return changed end -- client cannot tell: leave it to proximity
+            if explored then
+                if not charZone then charZone, accZone = self:EnsureZoneRecord(zoneKey) end
+                if charZone and not charZone.discoveredSubzones[pt.name] then
+                    charZone.discoveredSubzones[pt.name] = true
+                    accZone.discoveredSubzones[pt.name] = true
+                    changed = true
                 end
             end
         end
     end
-
     return changed
+end
+
+-- /we recheck: unmarks the current character's discovery points in the current
+-- zone that the game itself shows as still closed on the map (left over from
+-- older versions). Returns nil when the client cannot tell, else the list of
+-- unmarked localized names.
+function Tracker:RecheckCurrentZone()
+    local ctx = WE:GetCurrentZone()
+    if not ctx or not ctx.mapID or not ctx.meta or not ctx.meta.discoveryPoints then return nil, ctx end
+    local charZone = self:GetZoneRecords(ctx.key)
+    local removed = {}
+    for _, pt in ipairs(ctx.meta.discoveryPoints) do
+        if charZone and charZone.discoveredSubzones[pt.name] then
+            local explored = self:GameExploredAt(ctx.mapID, pt.x, pt.y)
+            if explored == nil then return nil, ctx end
+            if explored == false then
+                self:SetDiscoveryState(ctx.key, "discoveredSubzones", pt.name, false, false)
+                charZone.completedAt = nil
+                table.insert(removed, WE:GetLocalizedPointName(pt))
+            end
+        end
+    end
+    if #removed > 0 then
+        if WE.MapPins then WE.MapPins:Refresh() end
+        if WE.UI then WE.UI:Refresh() end
+    end
+    return removed, ctx
 end
 
 -- Makes a user-supplied pin name safe: strips WoW UI escape sequences (colors,

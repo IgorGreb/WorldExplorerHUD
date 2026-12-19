@@ -708,6 +708,42 @@ tick()
 check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Northshire Valley"], "on foot: point marked")
 IsFlying, UnitOnTaxi = nil, nil
 
+-- the game's own explored-map data decides; a nearby explored texture does not count
+load(nil)
+fire("ADDON_LOADED", "WorldExplorerHUD")
+local exploredAt = {} -- "x,y" (0-1, 3 decimals) -> true
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_MapExplorationInfo = {
+    GetExploredAreaIDsAtPosition = function(mapID, v)
+        if mapID == 1429 and exploredAt[string.format("%.3f,%.3f", v.x, v.y)] then return { 87 } end
+        return nil
+    end,
+    -- a huge hitRect over the whole map: the old check marked every point from this
+    GetExploredMapTextures = function() return { { hitRect = { left = 0, right = 1002, top = 0, bottom = 668 } } } end,
+}
+exploredAt["0.421,0.658"] = true -- Goldshire is open in the game
+goTo(1429, 0.10, 0.10, "")
+local gz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(gz.discoveredSubzones["Goldshire"], "game-explored point synced")
+check(not gz.discoveredSubzones["Northshire Valley"], "point the game has not explored is not marked")
+-- a mark left from an older version, the game still shows the area closed
+WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", "Tower of Azora", true)
+chat = {}
+SlashCmdList.WORLDEXPLORER("recheck")
+gz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not gz.discoveredSubzones["Tower of Azora"], "recheck removes a mark the game does not confirm")
+check(not WorldExplorerDB.account.zones["Elwynn Forest"].discoveredSubzones["Tower of Azora"], "recheck clears account flag too")
+check(gz.discoveredSubzones["Goldshire"], "recheck keeps confirmed marks")
+check(#chat == 1 and chat[1]:find("Tower of Azora", 1, true), "recheck names the removed mark")
+chat = {}
+SlashCmdList.WORLDEXPLORER("recheck")
+check(#chat == 1 and chat[1]:find("match", 1, true), "second recheck: nothing to remove")
+C_MapExplorationInfo, CreateVector2D = nil, nil
+chat = {}
+SlashCmdList.WORLDEXPLORER("recheck")
+check(#chat == 1 and chat[1]:find("cannot tell", 1, true), "recheck without the API changes nothing")
+check(gz.discoveredSubzones["Goldshire"], "marks kept without the API")
+
 -- #13: one module failing in Init does not kill the addon
 for _, mod in ipairs({ "UI", "MapPins", "Settings" }) do
     chat = {}

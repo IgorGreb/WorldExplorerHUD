@@ -15,6 +15,7 @@ eventFrame:RegisterEvent("ZONE_CHANGED")
 eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventFrame:RegisterEvent("ZONE_CHANGED_INDOORS")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
+eventFrame:RegisterEvent("MAP_EXPLORATION_UPDATED")
 
 local function InitSavedVariables()
     WorldExplorerDB = WorldExplorerDB or {}
@@ -51,7 +52,7 @@ end
 
 local HELP_KEYS = {
     "helpOptions", "helpJournal", "helpZones", "helpQuests", "helpStatus", "helpAddPin",
-    "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpLock",
+    "helpRecheck", "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpLock",
     "helpHints", "helpAccount", "helpCommands",
 }
 
@@ -117,6 +118,16 @@ SlashCmdList["WORLDEXPLORER"] = function(msg)
         end
     elseif cmd == "clear" or cmd == "cancel" then
         WE.MapPins:ClearTarget()
+    elseif cmd == "recheck" then
+        local removed, ctx = WE.Tracker:RecheckCurrentZone()
+        local zoneName = ctx and ctx.name or WE:L("unknownZone")
+        if not removed then
+            Print("recheckUnavailable")
+        elseif #removed == 0 then
+            Print("recheckNone", zoneName)
+        else
+            Print("recheckRemoved", #removed, zoneName, table.concat(removed, ", "))
+        end
     elseif cmd == "addpin" then
         WE.Tracker:AddCustomPin(arg)
     elseif cmd == "status" then
@@ -163,6 +174,13 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         WE.Tracker:RecordCurrentLocation()
         if Alive("UI") then WE.UI:Refresh() end
         if Alive("MapPins") then WE.MapPins:Refresh() end
+    elseif event == "MAP_EXPLORATION_UPDATED" then
+        -- the game opened part of the map: take that over at once
+        local ctx = WE:GetCurrentZone()
+        if ctx and ctx.mapID and WE.Tracker:SyncFogOfWarOverlays(ctx.mapID, ctx.key) then
+            if Alive("UI") then WE.UI:Refresh() end
+            if Alive("MapPins") then WE.MapPins:Refresh() end
+        end
     elseif event == "QUEST_TURNED_IN" then
         -- QUEST_TURNED_IN args are questID, xpReward, moneyReward: there is no title.
         WE.Tracker:RecordQuestTurnIn(arg1)

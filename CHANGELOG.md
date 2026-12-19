@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.6
+- **Fixed:** areas could still get a green check mark without you ever being there. The addon took over the game's explored map by comparing each area with the rough rectangle around every explored map piece, so an area next to an explored one was marked too. It now asks the game about the exact spot.
+- **New:** `/we recheck` removes, in the current zone, the check marks of areas the game still shows as unexplored (for example marks left from flying over them before 0.7.5). Only your current character's marks change, and the chat lists what was removed.
+- An area the game opens on the map is now picked up right away.
+
 ## 0.7.5
 - **Fixed:** areas were marked as explored (with a toast and the map pin turning green) while you only flew over them on a flying mount or a flight path, although the game itself leaves those areas closed on the map until you walk or ride there. Nothing is marked from the air now; as soon as you land, the area you are in is checked again.
 

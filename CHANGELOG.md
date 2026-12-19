@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+- **New:** the addon now also runs on **Classic Era** and **TBC Anniversary**, from the same download. It covers the old-world zones of Kalimdor and the Eastern Kingdoms there. The two WoW Forever zones (Isle of Zefris, Mount Hyjal) are hidden on those clients, and Outland and the new TBC starting zones are not in the database yet.
+- Nothing changes on WoW Forever.
+
 ## 0.7.6
 - **Fixed:** areas could still get a green check mark without you ever being there. The addon took over the game's explored map by comparing each area with the rough rectangle around every explored map piece, so an area next to an explored one was marked too. It now asks the game about the exact spot.
 - **New:** `/we recheck` removes, in the current zone, the check marks of areas the game still shows as unexplored (for example marks left from flying over them before 0.7.5). Only your current character's marks change, and the chat lists what was removed.

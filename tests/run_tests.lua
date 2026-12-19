@@ -768,5 +768,23 @@ load(nil)
 WE.MinimapButton.Init = function() error("boom-minimap") end
 check(pcall(fire, "ADDON_LOADED", "WorldExplorerHUD") and WE.ready, "failing minimap button does not break load")
 
+-- Other clients: Forever-only zones are hidden on Classic Era / TBC Anniversary
+WOW_PROJECT_CAMELOT, WOW_PROJECT_CLASSIC, WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 99, 2, 5
+for _, pid in ipairs({ 2, 5 }) do
+    WOW_PROJECT_ID = pid
+    load(nil)
+    check(not WE.IsForeverClient(), pid .. ": not the Forever client")
+    check(WE:GetZoneMeta("Isle of Zefris") == nil and WE:GetZoneMeta("Mount Hyjal") == nil, pid .. ": Forever zones hidden")
+    check(WE:GetZoneMeta("Elwynn Forest") ~= nil, pid .. ": classic zones kept")
+    check(WE.ZoneAliases["Zephras Isle"] == nil, pid .. ": alias to a hidden zone dropped")
+    check(pcall(fire, "ADDON_LOADED", "WorldExplorerHUD") and WE.ready, pid .. ": addon loads")
+    check(pcall(goTo, 1429, 0.5, 0.5, ""), pid .. ": zone change does not error")
+    check(pcall(SlashCmdList.WORLDEXPLORER, "journal"), pid .. ": journal opens")
+end
+WOW_PROJECT_ID = 99
+load(nil)
+check(WE.IsForeverClient() and WE:GetZoneMeta("Isle of Zefris") ~= nil, "Forever client keeps its zones")
+WOW_PROJECT_ID = nil
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

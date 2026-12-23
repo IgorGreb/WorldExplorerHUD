@@ -273,6 +273,14 @@ function WE:GetRenamedPlace(zoneKey, oldName)
     return renamed and renamed[oldName]
 end
 
+-- Continent names are stored in English (also the sorting key); translated for display only.
+function WE:GetContinentName(continent)
+    if not continent then return self:L("continentWorld") end
+    local key = "continent_" .. continent
+    local text = self:L(key)
+    return text ~= key and text or continent
+end
+
 function WE:GetLocalizedPointName(pt)
     if not pt then return "" end
     if WE.Locale and WE.Locale:GetLang() == "ukUA" and pt.name_uk and pt.name_uk ~= "" then

@@ -121,6 +121,16 @@ function Tracker:CalculateDistance(mapID, x1, y1, x2, y2)
     return math.floor(yards + 0.5), math.floor(meters + 0.5)
 end
 
+-- Direction from (x1, y1) to (x2, y2) on a zone map, in radians counterclockwise
+-- from north (the same convention as GetPlayerFacing).
+function Tracker:GetBearing(mapID, x1, y1, x2, y2)
+    local dx = self:CalculateDistance(mapID, x1, y1, x2, y1)
+    local dy = self:CalculateDistance(mapID, x1, y1, x1, y2)
+    if x2 > x1 then dx = -dx end -- east is clockwise
+    if y2 > y1 then dy = -dy end -- map y grows to the south
+    return math.atan2(dx, dy)
+end
+
 ---------------------------------------------------------------------------
 -- Saved data records
 ---------------------------------------------------------------------------
@@ -642,8 +652,7 @@ function Tracker:RecheckCurrentZone()
         end
     end
     if #removed > 0 then
-        if WE.MapPins then WE.MapPins:Refresh() end
-        if WE.UI then WE.UI:Refresh() end
+        WE:RequestRefresh("pins", "ui")
     end
     return removed, ctx
 end
@@ -685,7 +694,7 @@ function Tracker:AddCustomPin(pinName)
     end
     table.insert(accZone.customPins, { name = pinName, x = px, y = py })
     DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("customPinAdded"), pinName, px, py))
-    if WE.MapPins then WE.MapPins:Refresh() end
+    WE:RequestRefresh("pins")
 end
 
 -- Announces "zone fully explored" once per character, the first time it happens.
@@ -696,7 +705,7 @@ function Tracker:CheckZoneComplete(ctx)
     if stats.subTotal and stats.subFound == stats.subTotal
         and (stats.secretsTotal == 0 or stats.secretsDone == stats.secretsTotal) then
         charZone.completedAt = time and time() or 0
-        WE:Notify("zone", ctx.name, nil, nil, nil, string.format(WE:L("zoneCompleteChat"), ctx.name))
+        WE:Notify("zone", ctx.name, nil, nil, nil, string.format(WE:L("zoneCompleteChat"), ctx.name), ctx.key)
         return true
     end
     return false
@@ -711,10 +720,10 @@ function Tracker:DiscoverPoint(ctx, pointKey, displayText, silent)
     if not silent then
         local stats = self:GetZoneStats(ctx.key, false)
         WE:Notify("area", displayText or pointKey, ctx.name, stats.subFound, stats.subTotal,
-            string.format(WE:L("areaDiscovered"), displayText or pointKey, ctx.name))
+            string.format(WE:L("areaDiscovered"), displayText or pointKey, ctx.name), ctx.key)
         self:CheckZoneComplete(ctx)
     end
-    if WE.MapPins then WE.MapPins:Refresh() end
+    WE:RequestRefresh("pins")
     return true
 end
 
@@ -837,15 +846,15 @@ function Tracker:CheckProximityToPins(ctx)
                 local desc = WE:GetLocalizedSecretField(sec, "description")
                 local stats = self:GetZoneStats(ctx.key, false)
                 WE:Notify("secret", sec.name, ctx.name, stats.secretsDone, stats.secretsTotal,
-                    string.format(WE:L("secretDiscovered"), sec.name, desc))
+                    string.format(WE:L("secretDiscovered"), sec.name, desc), ctx.key)
                 self:CheckZoneComplete(ctx)
-                if WE.MapPins then WE.MapPins:Refresh() end
+                WE:RequestRefresh("pins")
                 changed = true
             end
         end
     end
 
-    if changed and WE.UI then WE.UI:Refresh() end
+    if changed then WE:RequestRefresh("ui") end
 end
 
 function Tracker:RecordCurrentLocation()
@@ -969,7 +978,7 @@ function Tracker:GetExploredZonesList(useAccountScope)
             table.insert(result, {
                 zoneKey = zKey,
                 zoneName = WE:GetZoneDisplayName(zKey),
-                continent = (meta and meta.continent) or WE:L("continentWorld"),
+                continent = WE:GetContinentName(meta and meta.continent),
                 subCount = subCount,
                 questCount = questCount,
                 secretCount = secretCount,
@@ -1037,15 +1046,12 @@ function Tracker:GetZoneStats(zoneKey, useAccountScope)
         end
     end
 
-    local statusLabel = WE:L("statusUnexplored")
-    local statusColor = "|cff9d9d9d"
+    local status = "UNEXPLORED"
     if subFound > 0 or extraFound > 0 or customFound > 0 or questsTurnedIn > 0 or secretsDone > 0 then
-        statusLabel = WE:L("statusActive")
-        statusColor = "|cff1eff00"
+        status = "ACTIVE"
     end
     if subTotal and subFound == subTotal and (secretsTotal == 0 or secretsDone == secretsTotal) then
-        statusLabel = WE:L("statusComplete")
-        statusColor = "|cffffd100"
+        status = "COMPLETE"
     end
 
     return {
@@ -1066,9 +1072,61 @@ function Tracker:GetZoneStats(zoneKey, useAccountScope)
         secretsDone = secretsDone,
         secretsTotal = secretsTotal,
         secretsPct = Pct(secretsDone, secretsTotal),
-        statusLabel = statusLabel,
-        statusColor = statusColor,
+        status = status, -- "UNEXPLORED" | "ACTIVE" | "COMPLETE"; translate with WE:L("status" .. status)
         source = source,
         accZone = accZone,
     }
+end
+
+---------------------------------------------------------------------------
+-- What is still to be found
+---------------------------------------------------------------------------
+
+local function MissingEntry(pt)
+    return { kind = "point", key = pt.name, title = WE:GetLocalizedPointName(pt), x = pt.x, y = pt.y }
+end
+
+-- Database places of a zone not found yet. In the player's own zone they carry
+-- yards/meters and come nearest first; otherwise they are sorted by name.
+function Tracker:GetMissingPlaces(zoneKey, useAccountScope)
+    local list = {}
+    local meta = WE:GetZoneMeta(zoneKey)
+    if not meta then return list end
+    local source = ScopeSource(zoneKey, useAccountScope)
+    local ctx = WE:GetCurrentZone()
+    local px, py
+    if ctx and ctx.key == zoneKey then px, py = self:GetPlayerMapCoords(ctx.mapID) end
+    for _, pt in ipairs(meta.discoveryPoints or {}) do
+        if not (source and source.discoveredSubzones[pt.name]) then
+            local e = MissingEntry(pt)
+            if px then e.yards, e.meters = self:CalculateDistance(ctx.mapID, px, py, pt.x, pt.y) end
+            table.insert(list, e)
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.yards and b.yards and a.yards ~= b.yards then return a.yards < b.yards end
+        return a.title < b.title
+    end)
+    return list
+end
+
+-- Nearest place still to be found in the current zone: entry, zoneKey (or nil).
+function Tracker:GetNearestMissing(useAccountScope)
+    local ctx = WE:GetCurrentZone()
+    if not (ctx and ctx.meta and ctx.meta.discoveryPoints) then return nil end
+    local px, py = self:GetPlayerMapCoords(ctx.mapID)
+    if not px then return nil end
+    local source = ScopeSource(ctx.key, useAccountScope)
+    local best, bestYards, bestMeters
+    for _, pt in ipairs(ctx.meta.discoveryPoints) do
+        if not (source and source.discoveredSubzones[pt.name]) then
+            local yards, meters = self:CalculateDistance(ctx.mapID, px, py, pt.x, pt.y)
+            if not best or yards < bestYards then best, bestYards, bestMeters = pt, yards, meters end
+        end
+    end
+    if not best then return nil end
+    local e = MissingEntry(best)
+    e.yards, e.meters = bestYards, bestMeters
+    e.bearing = self:GetBearing(ctx.mapID, px, py, best.x, best.y)
+    return e, ctx.key
 end

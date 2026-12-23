@@ -21,7 +21,10 @@ local CHAR_DEFAULTS = {
     toasts = true,
     toastSound = true,
     chatMessages = true,
-    journalHideUnvisited = false,
+    hudCompact = false,
+    hudScale = 1,
+    hudAlpha = 0.9,
+    journalFilter = "all", -- "all" | "incomplete" | "visited"
 }
 
 -- Chat feedback for boolean toggles changed from a slash command: { onKey, offKey }
@@ -31,12 +34,16 @@ local TOGGLE_MESSAGES = {
     locked = { "lockEnabled", "lockDisabled" },
     showHints = { "hintsShown", "hintsHidden" },
     accountScope = { "scopeAccount", "scopeChar" },
+    hudCompact = { "compactOn", "compactOff" },
 }
 
 Options.DISTANCE_UNITS = { "BOTH", "METERS", "FEET" }
 
 function Options:InitDefaults()
     WorldExplorerCharDB = WorldExplorerCharDB or {}
+    -- before 0.10.0 the Journal had one "hide unvisited" checkbox
+    if WorldExplorerCharDB.journalHideUnvisited then WorldExplorerCharDB.journalFilter = "visited" end
+    WorldExplorerCharDB.journalHideUnvisited = nil
     for k, v in pairs(CHAR_DEFAULTS) do
         if WorldExplorerCharDB[k] == nil then WorldExplorerCharDB[k] = v end
     end
@@ -60,19 +67,21 @@ function Options:ApplyAll()
     if not WE.ready then return end
     if WE.UI and WE.UI.frame then
         if WorldExplorerCharDB.showHUD then WE.UI.frame:Show() else WE.UI.frame:Hide() end
-        WE.UI:Refresh()
     end
-    if WE.MapPins then
-        WE.MapPins:Refresh()
-        WE.MapPins:UpdateCompass()
-    end
+    WE:RequestRefresh("pins", "ui")
+    if WE.MapPins then WE.MapPins:UpdateCompass() end
     if WE.MinimapButton then WE.MinimapButton:Update() end
-    if WE.Journal then WE.Journal:Refresh() end
     if WE.Settings then WE.Settings:Refresh() end
 end
 
 -- verbose = true prints the chat confirmation (used by slash commands).
 function Options:Set(key, value, verbose)
+    if key == "hudScale" or key == "hudAlpha" then
+        -- sent many times while a slider is dragged: only the HUD needs an update
+        WorldExplorerCharDB[key] = value
+        if WE.UI then WE.UI:ApplyAppearance() end
+        return
+    end
     if key == "minimapButton" then
         WorldExplorerDB.minimapIcon.hide = not value
     elseif key == "lang" then
@@ -109,4 +118,13 @@ function Options:CycleDistanceUnit(verbose)
         end
     end
     self:Set("distanceUnit", nextUnit, verbose)
+end
+
+-- HUD, compass and toasts back to their default places.
+function Options:ResetPositions()
+    WorldExplorerCharDB.pos, WorldExplorerCharDB.compassPos, WorldExplorerCharDB.toastPos = nil, nil, nil
+    if WE.UI then WE.UI:ResetPosition() end
+    if WE.MapPins then WE.MapPins:RestoreCompassPosition() end
+    if WE.Toast then WE.Toast:RestorePosition() end
+    DEFAULT_CHAT_FRAME:AddMessage(WE:L("positionsReset"))
 end

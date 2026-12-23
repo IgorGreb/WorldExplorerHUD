@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0
+- **New look:** all addon windows share one style: dark panel, bronze border, gold titles.
+- **New HUD:** one large progress bar and the **nearest unexplored place** with its distance and a direction arrow. Click the place to track it. Journal and settings now have visible buttons, and right-click opens a menu (it used to switch between character and account progress).
+- **Compact HUD** (`/we compact`), HUD size and background sliders. The HUD tooltip is much shorter; the long lists moved to the Journal.
+- **New Explorer's Journal:** zones on the left, the selected zone on the right with what is left to find, secrets, found places and quests. "Track" leads you to a place. Added search by zone or place, and a "not complete" filter. The window remembers its position.
+- **Compass:** a direction arrow, and it can be dragged away from the HUD.
+- **Toasts:** can be dragged, wait while the mouse is over them, and a click opens the zone in the Journal. Right-click dismisses.
+- **Settings:** grouped by HUD, map, notifications and general, with a short explanation for every option, scrolling and dropdown lists.
+- Continent names are translated in Ukrainian mode (#3).
+- The map and HUD are redrawn at most once per frame when several things change together (#8).
+- Your progress, HUD position and settings are kept.
+
 ## 0.9.0
 - **New:** the full list of places to discover: 549 places in 43 zones (there were 307 in 39). Names and positions now come from the game's own data (via OpenMap, MIT License) instead of hand-entered coordinates, many of which pointed to the wrong spot.
 - **New zones:** Alterac Mountains, Azshara, Moonglade, and on WoW Forever also Riverglades and Shen'dralas.

@@ -476,31 +476,81 @@ function Tracker:SyncFogOfWarOverlays(mapID, zoneKey)
     return changed
 end
 
--- /we recheck: unmarks the current character's discovery points in the current
--- zone that the game itself shows as still closed on the map (left over from
--- older versions). Returns nil when the client cannot tell, else the list of
--- unmarked localized names.
-function Tracker:RecheckCurrentZone()
-    local ctx = WE:GetCurrentZone()
-    if not ctx or not ctx.mapID or not ctx.meta or not ctx.meta.discoveryPoints then return nil, ctx end
-    local charZone = self:GetZoneRecords(ctx.key)
+-- Unmarks the current character's discovery points in one zone that the game
+-- itself shows as still closed on the map (marks left over from older versions,
+-- e.g. from flying over an area). Returns nil when the client cannot tell, else
+-- the list of unmarked localized names.
+function Tracker:RecheckZone(zoneKey, mapID)
+    local meta = WE:GetZoneMeta(zoneKey)
+    if not mapID or not meta or not meta.discoveryPoints then return nil end
+    local charZone = self:GetZoneRecords(zoneKey)
     local removed = {}
-    for _, pt in ipairs(ctx.meta.discoveryPoints) do
+    for _, pt in ipairs(meta.discoveryPoints) do
         if charZone and charZone.discoveredSubzones[pt.name] then
-            local explored = self:GameExploredAt(ctx.mapID, pt.x, pt.y)
-            if explored == nil then return nil, ctx end
+            local explored = self:GameExploredAt(mapID, pt.x, pt.y)
+            if explored == nil then return nil end
             if explored == false then
-                self:SetDiscoveryState(ctx.key, "discoveredSubzones", pt.name, false, false)
+                self:SetDiscoveryState(zoneKey, "discoveredSubzones", pt.name, false, false)
                 charZone.completedAt = nil
                 table.insert(removed, WE:GetLocalizedPointName(pt))
             end
         end
     end
-    if #removed > 0 then
-        if WE.MapPins then WE.MapPins:Refresh() end
-        if WE.UI then WE.UI:Refresh() end
-    end
+    return removed
+end
+
+local function RefreshViews()
+    if WE.MapPins and WE.MapPins.Refresh then pcall(WE.MapPins.Refresh, WE.MapPins) end
+    if WE.UI and WE.UI.Refresh then pcall(WE.UI.Refresh, WE.UI) end
+end
+
+-- /we recheck for the current zone.
+function Tracker:RecheckCurrentZone()
+    local ctx = WE:GetCurrentZone()
+    if not ctx then return nil, ctx end
+    local removed = self:RecheckZone(ctx.key, ctx.mapID)
+    if removed and #removed > 0 then RefreshViews() end
     return removed, ctx
+end
+
+-- Once per character (0.8.1): runs the recheck over every zone this character
+-- has marks in, so marks left from flying over areas disappear without a command.
+-- Skipped (and retried next login) while the client has no exploration data yet.
+local AUTO_RECHECK_VERSION = 1
+function Tracker:AutoRecheckOnce()
+    local entry = GetCharEntry(false)
+    if not entry or (entry.autoRecheck or 0) >= AUTO_RECHECK_VERSION then return nil end
+    if not (C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures) then return nil end
+
+    local zones = {}
+    local dataLoaded = false
+    for zoneKey in pairs(entry.zones or {}) do
+        local mapID = WE:GetZoneMeta(zoneKey) and WE:GetZoneMapID(zoneKey)
+        if mapID then
+            table.insert(zones, { key = zoneKey, mapID = mapID })
+            local ok, tex = pcall(C_MapExplorationInfo.GetExploredMapTextures, mapID)
+            if ok and type(tex) == "table" and #tex > 0 then dataLoaded = true end
+        end
+    end
+    -- no explored map piece anywhere: the data is not there yet, do not wipe marks
+    if #zones > 0 and not dataLoaded then return nil end
+
+    local total, names = 0, {}
+    for _, z in ipairs(zones) do
+        local removed = self:RecheckZone(z.key, z.mapID)
+        if removed == nil then return nil end -- client cannot tell
+        if #removed > 0 then
+            total = total + #removed
+            table.insert(names, WE:GetZoneDisplayName(z.key))
+        end
+    end
+    entry.autoRecheck = AUTO_RECHECK_VERSION
+    if total > 0 then
+        table.sort(names)
+        DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("autoRecheckRemoved"), total, table.concat(names, ", ")))
+        RefreshViews()
+    end
+    return total
 end
 
 -- Makes a user-supplied pin name safe: strips WoW UI escape sequences (colors,
@@ -660,7 +710,9 @@ function Tracker:CheckProximityToPins(ctx)
         for _, pt in ipairs(meta.discoveryPoints) do
             if not isDone("discoveredSubzones", pt.name) then
                 local reached = (enteredPoint == pt) or (px and Dist(px, py, pt.x, pt.y) <= STRICT_PROXIMITY_RADIUS)
-                if reached then
+                -- the game decides: an area it still shows closed on the map is not marked,
+                -- whatever the subzone text says (e.g. when IsFlying() misses a flying mount)
+                if reached and self:GameExploredAt(ctx.mapID, pt.x, pt.y) ~= false then
                     changed = self:DiscoverPoint(ctx, pt.name, WE:GetLocalizedPointName(pt)) or changed
                     charZone, accZone = self:GetZoneRecords(ctx.key)
                 end

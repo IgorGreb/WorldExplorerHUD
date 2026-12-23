@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+- **Fixed:** check marks left from flying over areas with older versions stayed on the map until you typed `/we recheck`. On the first login with this version the addon runs that check once for every zone of the character and removes the marks the game still shows as unexplored. The chat says how many marks it removed and in which zones. Walk there and the area is marked again.
+- **Fixed:** an area is marked only when the game has opened it on the map. Entering its name area (for example on a flying mount the game does not report as flying) no longer marks it on its own.
+
 ## 0.8.0
 - **New:** the addon now also runs on **Classic Era** and **TBC Anniversary**, from the same download. It covers the old-world zones of Kalimdor and the Eastern Kingdoms there. The two WoW Forever zones (Isle of Zefris, Mount Hyjal) are hidden on those clients, and Outland and the new TBC starting zones are not in the database yet.
 - Nothing changes on WoW Forever.

@@ -744,6 +744,52 @@ SlashCmdList.WORLDEXPLORER("recheck")
 check(#chat == 1 and chat[1]:find("cannot tell", 1, true), "recheck without the API changes nothing")
 check(gz.discoveredSubzones["Goldshire"], "marks kept without the API")
 
+-- 0.8.1: subzone text alone does not mark an area the game shows closed (IsFlying may miss a mount)
+load(nil)
+fire("ADDON_LOADED", "WorldExplorerHUD")
+local open2 = {}
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_MapExplorationInfo = {
+    GetExploredAreaIDsAtPosition = function(mapID, v)
+        if mapID == 1429 and open2[string.format("%.3f,%.3f", v.x, v.y)] then return { 87 } end
+        return nil
+    end,
+    GetExploredMapTextures = function(mapID)
+        if mapID == 1429 and next(open2) then return { { hitRect = { left = 0, right = 1, top = 0, bottom = 1 } } } end
+        return {}
+    end,
+}
+goTo(1429, 0.482, 0.415, "Northshire Valley") -- in the air, IsFlying() says nothing
+tick()
+local nz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not nz.discoveredSubzones["Northshire Valley"], "closed on the game map: not marked by subzone/proximity")
+open2["0.482,0.415"] = true -- the game opens it once you walk there
+tick()
+check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Northshire Valley"], "marked once the game opens it")
+
+-- one-time automatic cleanup of old marks on login
+WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", "Tower of Azora", true)
+local entry = WorldExplorerDB.characters[WE.Tracker:GetCharKey()]
+entry.autoRecheck = nil
+chat = {}
+fire("PLAYER_ENTERING_WORLD")
+nz = WE.Tracker:GetZoneRecords("Elwynn Forest")
+check(not nz.discoveredSubzones["Tower of Azora"], "login cleanup removes a mark the game does not confirm")
+check(nz.discoveredSubzones["Northshire Valley"], "login cleanup keeps confirmed marks")
+local saidIt = false
+for _, m in ipairs(chat) do if m:find("Removed 1 check mark", 1, true) and m:find(WE:GetZoneDisplayName("Elwynn Forest"), 1, true) then saidIt = true end end
+check(saidIt, "login cleanup tells what it removed")
+check(entry.autoRecheck == 1, "login cleanup flagged as done")
+WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", "Tower of Azora", true) -- manual mark later
+fire("PLAYER_ENTERING_WORLD")
+check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Tower of Azora"], "cleanup runs only once: later manual marks stay")
+-- exploration data not loaded yet: nothing wiped, retried later
+entry.autoRecheck, open2 = nil, {}
+fire("PLAYER_ENTERING_WORLD")
+check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Tower of Azora"], "no exploration data: marks kept")
+check(entry.autoRecheck == nil, "no exploration data: cleanup retried next login")
+C_MapExplorationInfo, CreateVector2D = nil, nil
+
 -- #13: one module failing in Init does not kill the addon
 for _, mod in ipairs({ "UI", "MapPins", "Settings" }) do
     chat = {}

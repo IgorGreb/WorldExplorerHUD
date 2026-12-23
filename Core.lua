@@ -171,6 +171,10 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
     elseif not WE.ready then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED_INDOORS" then
+        if event == "PLAYER_ENTERING_WORLD" then
+            -- once per character: drop marks the game does not confirm (left from older versions)
+            WE.Tracker:AutoRecheckOnce()
+        end
         WE.Tracker:RecordCurrentLocation()
         if Alive("UI") then WE.UI:Refresh() end
         if Alive("MapPins") then WE.MapPins:Refresh() end

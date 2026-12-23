@@ -8,6 +8,7 @@ local function noop() end
 local function NewFrame(name)
     local f = { scripts = {}, shown = true, w = 1000, h = 667 }
     local mt = { __index = function(t, k)
+        if not k:match("^%u") then return nil end -- only methods; unset fields are nil as in the game
         return function(self, ...) return nil end
     end }
     setmetatable(f, mt)
@@ -374,7 +375,7 @@ for _, c in ipairs({ "zones", "quests", "status", "lang ua", "status", "units", 
     local ok, err = pcall(SlashCmdList["WORLDEXPLORER"], c)
     check(ok, "/we " .. c .. ": " .. tostring(err))
 end
-check(WE.UI.frame.secretBar.label.text ~= nil, "bars rendered")
+check(WE.UI.frame.mapBar.label.text ~= nil, "bar rendered")
 
 ---------------------------------------------------------------- 8. settings panel
 check(SettingsCalls.registered == 1, "settings category registered via Settings API")
@@ -430,11 +431,11 @@ ldbObj.OnTooltipShow(tt)
 check(#tt.lines >= 4, "LDB tooltip has content")
 
 ---------------------------------------------------------------- 10. explorer's journal
-local model = WE.Journal:BuildModel(false, false)
+local model = WE.Journal:BuildModel(false, "all")
 local totalPts = 0
 for _, m in pairs(WE.ZoneData) do totalPts = totalPts + #m.discoveryPoints end
 check(model.areasTotal == totalPts, "journal total = all DB points (" .. totalPts .. ")")
-check(model.sections[1].name == "Eastern Kingdoms" and model.sections[2].name == "Kalimdor", "continent order")
+check(model.sections[1].key == "Eastern Kingdoms" and model.sections[2].key == "Kalimdor", "continent order")
 local elw
 for _, r in ipairs(model.sections[1].rows) do if r.key == "Elwynn Forest" then elw = r end end
 local st = WE.Tracker:GetZoneStats("Elwynn Forest", false)
@@ -442,7 +443,7 @@ check(elw and elw.done == st.subFound and elw.total == 12, "Elwynn row matches z
 local ekCount = 0
 for _, m in pairs(WE.ZoneData) do if m.continent == "Eastern Kingdoms" then ekCount = ekCount + 1 end end
 check(#model.sections[1].rows == ekCount, "all EK zones listed when not hiding")
-local hidden = WE.Journal:BuildModel(false, true)
+local hidden = WE.Journal:BuildModel(false, "visited")
 local visibleRows = 0
 for _, sec in ipairs(hidden.sections) do visibleRows = visibleRows + #sec.rows end
 check(visibleRows > 0 and visibleRows < #model.sections[1].rows + #model.sections[2].rows, "hide-unvisited filters rows")
@@ -457,7 +458,10 @@ local westRow
 for _, r in ipairs(rows) do if r.zoneKey == "Westfall" then westRow = r end end
 WorldMapFrame.shown = false
 westRow.scripts.OnClick(westRow)
-check(WorldMapFrame.shown and state.viewMap == 1436, "row click opens Westfall on the world map")
+check(WorldExplorerCharDB.journalZone == "Westfall" and not WorldMapFrame.shown, "row click selects the zone")
+local mapBtn = WE.Journal:GetFrame().mapBtn
+mapBtn.scripts.OnClick(mapBtn)
+check(WorldMapFrame.shown and state.viewMap == 1436, "map button opens Westfall on the world map")
 WorldMapFrame.shown = false; state.viewMap = nil
 local poolBefore = #rows
 for _ = 1, 5 do WE.Journal:Refresh() end
@@ -621,7 +625,6 @@ check(not charZ.discoveredSubzones["Tower of Azora"], "database point not comple
 goTo(1429, 0.10, 0.10, "")
 tick()
 check(not WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Goldshire"], "database Goldshire not completed by 'goldshire *'")
-check(WE:L("extraAreasLabel"):find("%", 1, true) == nil, "extraAreasLabel has no stray %")
 
 ---------------------------------------------------------------- 14. 0.7.4 fixes
 -- #12: only zone-level maps are learned
@@ -903,6 +906,132 @@ C_Map.GetAreaInfo = function() return nil end
 load(nil)
 check(#WE.ZoneData["Elwynn Forest"].discoveryPoints == 12, "Classic: nothing hidden when the client knows no areas")
 C_Map.GetAreaInfo, WOW_PROJECT_ID = nil, nil
+
+---------------------------------------------------------------- 0.10.0 windows
+C_MapExplorationInfo, CreateVector2D = nil, nil
+load(nil); fire("ADDON_LOADED", "WorldExplorerHUD")
+state.player = "Alice"
+goTo(1429, 0.10, 0.10, "")
+local hud = WE.UI.frame
+local elwynn = WE.ZoneData["Elwynn Forest"]
+-- nearest place: really the closest one, with a distance
+local bestPt, bestD
+for _, pt in ipairs(elwynn.discoveryPoints) do
+    local yd = WE.Tracker:CalculateDistance(1429, 10, 10, pt.x, pt.y)
+    if not bestD or yd < bestD then bestPt, bestD = pt, yd end
+end
+check(hud.nearest:IsShown() and hud.nearest.place.key == bestPt.name, "HUD shows the nearest unexplored place")
+check(hud.nearest.dist.text and hud.nearest.dist.text:find("%d"), "HUD shows the distance")
+check(hud.mapBar.label.text == string.format(WE:L("barPlaces"), 0, #elwynn.discoveryPoints), "HUD bar text")
+-- clicking it starts the compass, the Journal button turns into "Stop"
+hud.nearest.scripts.OnClick(hud.nearest)
+check(_G.WorldExplorerCompass.shown and WE.MapPins:IsTracked("Elwynn Forest", "point", bestPt.name), "click on the nearest place tracks it")
+WE.Journal:OpenZone("Elwynn Forest")
+local trackLine
+for _, l in ipairs(WE.Journal:GetUsedLines()) do if l.place and l.place.key == bestPt.name then trackLine = l end end
+check(trackLine and trackLine.btn.text == WE:L("btnStop"), "tracked place has a Stop button")
+trackLine.btn.scripts.OnClick(trackLine.btn)
+check(not _G.WorldExplorerCompass.shown, "Stop ends tracking")
+-- bearing: counterclockwise from north
+local function near(a, b) return math.abs(a - b) < 0.01 end
+check(near(WE.Tracker:GetBearing(1429, 50, 50, 50, 40), 0), "north = 0")
+check(near(WE.Tracker:GetBearing(1429, 50, 50, 40, 50), math.pi / 2), "west = 90 deg")
+check(near(WE.Tracker:GetBearing(1429, 50, 50, 60, 50), -math.pi / 2), "east = -90 deg")
+check(near(math.abs(WE.Tracker:GetBearing(1429, 50, 50, 50, 60)), math.pi), "south = 180 deg")
+local rot
+local tex = NewFrame(); function tex:SetRotation(r) rot = r end
+WE.Style.UpdateArrow(tex, 1)
+check(not tex:IsShown(), "no facing: arrow hidden")
+GetPlayerFacing = function() return 0.25 end
+WE.Style.UpdateArrow(tex, 1)
+check(tex:IsShown() and near(rot, 0.75), "arrow turns relative to the player")
+GetPlayerFacing = nil
+-- details: missing + found cover the whole zone
+WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", "Goldshire", true, false)
+local det = WE.Journal:BuildDetail("Elwynn Forest", false)
+check(#det.found == 1 and #det.missing == #elwynn.discoveryPoints - 1, "detail splits found and missing")
+check(det.missing[1].yards <= det.missing[2].yards, "missing places: nearest first in the current zone")
+check(#det.secrets == 1 and det.hiddenSecrets == 0, "secrets listed with hints on")
+WE.Options:Set("showHints", false)
+det = WE.Journal:BuildDetail("Elwynn Forest", false)
+check(#det.secrets == 0 and det.hiddenSecrets == 1, "secrets not spoiled with hints off")
+WE.Options:Set("showHints", true)
+check(#WE.Journal:BuildDetail("Westfall", false).missing == #WE.ZoneData["Westfall"].discoveryPoints, "other zone: all missing")
+check(pcall(WE.Journal.OpenZone, WE.Journal, "map:1453"), "unknown zone opens without error")
+-- search and filters
+local function rowsOf(m) local n = {} for _, s in ipairs(m.sections) do for _, r in ipairs(s.rows) do n[r.key] = true end end return n end
+local byPlace = rowsOf(WE.Journal:BuildModel(false, "all", "goldsh"))
+check(byPlace["Elwynn Forest"] and count(byPlace) == 1, "search finds a zone by its place")
+check(rowsOf(WE.Journal:BuildModel(false, "all", " WESTF "))["Westfall"], "search ignores case and spaces")
+check(count(rowsOf(WE.Journal:BuildModel(false, "all", "zzz"))) == 0, "search without a match")
+check(rowsOf(WE.Journal:BuildModel(false, "visited"))["Westfall"] == nil, "visited filter")
+for _, pt in ipairs(elwynn.discoveryPoints) do WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", pt.name, true, false) end
+for _, sec in ipairs(elwynn.secrets) do WE.Tracker:SetDiscoveryState("Elwynn Forest", "secretsFound", sec.id, true, false) end
+check(rowsOf(WE.Journal:BuildModel(false, "incomplete"))["Elwynn Forest"] == nil, "incomplete filter hides a finished zone")
+check(WE.Tracker:GetZoneStats("Elwynn Forest", false).status == "COMPLETE", "status is a value, not a label")
+WE.UI:Refresh()
+check(not hud.nearest:IsShown(), "finished zone: no nearest place")
+hud.scripts.OnEnter(hud)
+-- zone without a place list
+goTo(2001, 0.1, 0.1, "")
+check(not hud.mapBar:IsShown() and hud.noList:IsShown(), "no empty bar without a place list")
+hud.scripts.OnEnter(hud)
+-- translated continents and tag
+WE.Options:Set("lang", "ukUA")
+check(WE:GetContinentName("Kalimdor") == "Калімдор" and WE:GetContinentName("X") == "X", "continent names translated, unknown kept")
+check(hud.title.text:find("Нова", 1, true), "Forever tag translated")
+WE.Options:Set("lang", "enUS")
+-- compact mode, scale keeps the saved place, reset
+goTo(1436, 0.1, 0.1, "")
+SlashCmdList.WORLDEXPLORER("compact")
+check(WorldExplorerCharDB.hudCompact and not hud.nearest:IsShown(), "/we compact")
+SlashCmdList.WORLDEXPLORER("compact")
+check(hud.nearest:IsShown(), "full HUD again")
+WorldExplorerCharDB.pos = { "TOPLEFT", "TOPLEFT", 100, -50 }
+WE.Settings.scaleSlider.scripts.OnValueChanged(WE.Settings.scaleSlider, 0.8)
+check(near(WorldExplorerCharDB.hudScale, 0.8) and near(WorldExplorerCharDB.pos[3], 125), "scaled HUD stays where it was put")
+WorldExplorerCharDB.compassPos, WorldExplorerCharDB.toastPos = { "TOP", "TOP", 0, 0 }, { "TOP", "TOP", 0, 0 }
+WE.Options:ResetPositions()
+check(not WorldExplorerCharDB.pos and not WorldExplorerCharDB.compassPos and not WorldExplorerCharDB.toastPos, "positions reset")
+-- context menu and dropdowns
+local function clickMenu(text)
+    for _, r in ipairs(WE.Style.GetMenuRows()) do
+        if r:IsShown() and r.text.text == text then r.scripts.OnClick(r); return true end
+    end
+end
+hud.scripts.OnMouseUp(hud, "RightButton")
+check(clickMenu(WE:L("menuScopeAccount")) and WorldExplorerCharDB.accountScope == true, "HUD menu switches scope")
+WE.Settings.langDropdown.scripts.OnClick(WE.Settings.langDropdown)
+check(clickMenu("Українська") and WorldExplorerCharDB.lang == "ukUA", "language dropdown")
+WE.Options:Set("lang", "enUS"); WE.Options:Set("accountScope", false)
+hud.scripts.OnMouseUp(hud, "RightButton")
+check(clickMenu(WE:L("menuHide")) and not hud:IsShown(), "HUD menu hides the HUD")
+WE.Options:Set("showHUD", true)
+-- toast opens the zone in the Journal
+WE.Journal:GetFrame():Hide()
+WE.Toast:Show("area", "X", "h", "s", "Westfall")
+local tst = _G.WorldExplorerToast
+tst.scripts.OnUpdate(tst, 0.3)
+tst.scripts.OnEnter(tst); tst.scripts.OnUpdate(tst, 60)
+check(WE.Toast:IsBusy(), "toast waits under the mouse")
+tst.scripts.OnClick(tst, "LeftButton")
+check(WE.Journal:GetFrame():IsShown() and WorldExplorerCharDB.journalZone == "Westfall", "toast click opens the zone")
+tst.scripts.OnUpdate(tst, 1)
+check(not WE.Toast:IsBusy(), "clicked toast goes away")
+-- old Journal checkbox is carried over
+WorldExplorerCharDB.journalHideUnvisited = true
+WE.Options:InitDefaults()
+check(WorldExplorerCharDB.journalFilter == "visited" and WorldExplorerCharDB.journalHideUnvisited == nil, "old hide-unvisited option migrated")
+-- #8: one redraw per frame
+local queue = {}
+C_Timer = { After = function(_, fn) table.insert(queue, fn) end }
+local pinDraws, origPins = 0, WE.MapPins.Refresh
+WE.MapPins.Refresh = function(...) pinDraws = pinDraws + 1; return origPins(...) end
+goTo(1436, 0.2, 0.2, ""); fire("ZONE_CHANGED_NEW_AREA"); fire("ZONE_CHANGED_INDOORS")
+check(pinDraws == 0 and #queue == 1, "redraw waits for the next frame")
+queue[1]()
+check(pinDraws == 1, "three zone events, one redraw")
+C_Timer = nil
 
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

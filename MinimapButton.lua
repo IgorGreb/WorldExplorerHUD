@@ -37,6 +37,10 @@ local function OnTooltipShow(tt)
     else
         tt:AddLine(stats.zoneName, 1, 1, 1)
     end
+    local nearest = WE.Tracker:GetNearestMissing(WorldExplorerCharDB.accountScope)
+    if nearest then
+        tt:AddDoubleLine(WE:L("nearestLabel"), nearest.title, 0.7, 0.7, 0.7, 1, 0.82, 0)
+    end
     tt:AddLine(" ")
     tt:AddLine(WE:L("mmLeft"), 0.9, 0.9, 0.9)
     tt:AddLine(WE:L("mmRight"), 0.9, 0.9, 0.9)

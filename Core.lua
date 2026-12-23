@@ -50,9 +50,33 @@ local function Alive(name)
     return WE[name] ~= nil and not WE.failedModules[name]
 end
 
+-- One redraw per frame: discoveries, zone events and option changes often come in
+-- bursts, so they only mark what is out of date ("pins", "ui", "journal").
+local dirty, flushQueued = {}, false
+
+local function FlushRefresh()
+    flushQueued = false
+    local d = dirty
+    dirty = {}
+    if d.pins and Alive("MapPins") then WE.MapPins:Refresh() end
+    if d.ui and Alive("UI") then WE.UI:Refresh() end
+    if d.ui or d.journal then WE.Journal:Refresh() end
+end
+
+function WE:RequestRefresh(...)
+    if not WE.ready then return end
+    for i = 1, select("#", ...) do dirty[select(i, ...)] = true end
+    if not (C_Timer and C_Timer.After) then
+        FlushRefresh()
+    elseif not flushQueued then
+        flushQueued = true
+        C_Timer.After(0, FlushRefresh)
+    end
+end
+
 local HELP_KEYS = {
     "helpOptions", "helpJournal", "helpZones", "helpQuests", "helpStatus", "helpAddPin",
-    "helpRecheck", "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpLock",
+    "helpRecheck", "helpClear", "helpLang", "helpUnits", "helpPins", "helpMinimap", "helpToggle", "helpCompact", "helpLock",
     "helpHints", "helpAccount", "helpCommands",
 }
 
@@ -61,6 +85,7 @@ local TOGGLES = {
     pins = "showMapPins",
     minimap = "showMinimapPins",
     lock = "locked",
+    compact = "hudCompact",
     hints = "showHints",
     account = "accountScope",
 }
@@ -132,7 +157,7 @@ SlashCmdList["WORLDEXPLORER"] = function(msg)
         WE.Tracker:AddCustomPin(arg)
     elseif cmd == "status" then
         local stats = WE.Tracker:GetZoneStats(nil, WorldExplorerCharDB.accountScope)
-        Print("zoneStatusLine", stats.zoneName, stats.subFound + stats.extraFound + stats.customFound, stats.questsTurnedIn, stats.statusLabel)
+        Print("zoneStatusLine", stats.zoneName, stats.subFound + stats.extraFound + stats.customFound, stats.questsTurnedIn, WE:L("status" .. stats.status))
     else
         Print("helpHeader", WE.version)
         for _, key in ipairs(HELP_KEYS) do Print(key) end
@@ -150,6 +175,9 @@ eventFrame:SetScript("OnUpdate", function(self, elapsed)
         end
         if Alive("MapPins") then
             WE.MapPins:UpdateCompass()
+        end
+        if Alive("UI") then
+            WE.UI:UpdateNearest()
         end
     end
 end)
@@ -172,18 +200,16 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED_INDOORS" then
         WE.Tracker:RecordCurrentLocation()
-        if Alive("UI") then WE.UI:Refresh() end
-        if Alive("MapPins") then WE.MapPins:Refresh() end
+        WE:RequestRefresh("pins", "ui")
     elseif event == "MAP_EXPLORATION_UPDATED" then
         -- the game opened part of the map: take that over at once
         local ctx = WE:GetCurrentZone()
         if ctx and ctx.mapID and WE.Tracker:SyncFogOfWarOverlays(ctx.mapID, ctx.key, true) then
-            if Alive("UI") then WE.UI:Refresh() end
-            if Alive("MapPins") then WE.MapPins:Refresh() end
+            WE:RequestRefresh("pins", "ui")
         end
     elseif event == "QUEST_TURNED_IN" then
         -- QUEST_TURNED_IN args are questID, xpReward, moneyReward: there is no title.
         WE.Tracker:RecordQuestTurnIn(arg1)
-        if Alive("UI") then WE.UI:Refresh() end
+        WE:RequestRefresh("ui")
     end
 end)

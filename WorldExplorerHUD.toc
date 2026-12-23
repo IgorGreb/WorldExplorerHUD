@@ -25,6 +25,7 @@ Data\Zones.lua
 Data\Places.lua
 Database.lua
 Locale.lua
+Style.lua
 Options.lua
 Tracker.lua
 Toast.lua

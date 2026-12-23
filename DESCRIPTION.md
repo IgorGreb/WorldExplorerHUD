@@ -1,8 +1,9 @@
 **WorldExplorer HUD** is a lightweight exploration tracker for **WoW Forever**. It tracks discovered areas, zone secrets, map points of interest and turned-in quests, with an English 🇺🇸 (enUS) and Ukrainian 🇺🇦 (ukUA) interface.
 
-Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-world zones of Kalimdor and the Eastern Kingdoms; the two WoW Forever zones (Isle of Zefris, Mount Hyjal) are hidden, and Outland and the new TBC starting zones are not in the database yet.
+Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-world zones of Kalimdor and the Eastern Kingdoms; the WoW Forever zones (Isle of Zefris, Mount Hyjal, Riverglades, Shen'dralas) are hidden, and Outland and the new TBC starting zones are not in the database yet.
 
 ## Features
+- **549 places in 43 zones** — the full list of areas the game reveals on the map, with positions from the game's own data.
 - **Exploration progress** — a movable HUD shows area, quest and secret progress for your current zone. Zones are recognised by map ID, so the addon works with any client language.
 - **Explorer's Journal** — every zone grouped by continent, with progress bars, a "hide unvisited" filter and click-to-open on the world map (`/we journal`).
 - **World map and minimap pins** — discovery points and secrets with tooltips, optional spoiler hints and right-click status toggling. Pins sit on the map's own layer and scale with zoom.
@@ -34,9 +35,10 @@ Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-wo
 
 **WorldExplorer HUD** — легкий аддон для відстеження дослідження світу в **WoW Forever**. Він фіксує відкриті місця, таємниці зон, цікаві точки на карті та здані квести. Інтерфейс англійською 🇺🇸 (enUS) та українською 🇺🇦 (ukUA).
 
-Також працює в **Classic Era** і **TBC Anniversary**. Там аддон охоплює старі зони Калімдору та Східних королівств; дві зони WoW Forever (Isle of Zefris, Mount Hyjal) приховано, а Позамежжя і нових стартових зон TBC у базі поки немає.
+Також працює в **Classic Era** і **TBC Anniversary**. Там аддон охоплює старі зони Калімдору та Східних королівств; зони WoW Forever (Isle of Zefris, Mount Hyjal, Riverglades, Shen'dralas) приховано, а Позамежжя і нових стартових зон TBC у базі поки немає.
 
 ### Можливості
+- **549 місць у 43 зонах** — повний перелік місць, які гра відкриває на карті, з координатами з даних самої гри.
 - **Прогрес дослідження** — HUD, який можна перетягувати, показує прогрес поточної зони: відкриті місця, здані квести та знайдені таємниці. Зони розпізнаються за ID карти, тому аддон працює з клієнтом гри будь-якою мовою.
 - **Журнал дослідника** — усі зони згруповані за континентами, з прогрес-барами, фільтром «сховати невідвідані» та відкриттям зони на карті світу одним кліком (`/we journal`).
 - **Точки на карті світу та мінікарті** — місця відкриттів і таємниці з підказками, зокрема необов'язковими спойлерами. Статус точки перемикається правим кліком. Точки лежать в окремому шарі карти й масштабуються разом із нею.

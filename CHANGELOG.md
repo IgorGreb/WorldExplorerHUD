@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+- **New:** the full list of places to discover: 549 places in 43 zones (there were 307 in 39). Names and positions now come from the game's own data (via OpenMap, MIT License) instead of hand-entered coordinates, many of which pointed to the wrong spot.
+- **New zones:** Alterac Mountains, Azshara, Moonglade, and on WoW Forever also Riverglades and Shen'dralas.
+- **Your progress is kept.** Places that were renamed keep their mark, and places that are no longer in the list are counted under "Other Areas". A zone's percentage can go down, because it now has more places.
+- **Changed:** a place is marked when the game itself has opened that very place on the map. Standing near it only counts if the game client cannot tell.
+- If old marks still look wrong, run `/we recheck` in that zone.
+- Isle of Zefris (Zephras Isle) has no percentage for now: its earlier places could not be confirmed. Areas you visit there are still counted.
+- Classic Era and TBC Anniversary: places those clients do not have are hidden.
+- Saved data schema 5: upgraded automatically on first login, nothing to do.
+
 ## 0.8.0
 - **New:** the addon now also runs on **Classic Era** and **TBC Anniversary**, from the same download. It covers the old-world zones of Kalimdor and the Eastern Kingdoms there. The two WoW Forever zones (Isle of Zefris, Mount Hyjal) are hidden on those clients, and Outland and the new TBC starting zones are not in the database yet.
 - Nothing changes on WoW Forever.

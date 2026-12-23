@@ -30,6 +30,12 @@ luacheck .                       # статичний аналіз
 lua5.1 tests/run_tests.lua       # тести з емуляцією WoW API
 lua5.1 tests/hbd_smoke.lua       # перевірка справжньої HereBeDragons
 ```
+Місця для дослідження лежать у `Data/Places.lua`. Цей файл згенеровано з даних [OpenMap](https://github.com/openmap-world/openmap) (MIT), тому не редагуйте його вручну. Щоб оновити після патча гри:
+```bash
+python3 tools/import_places.py <копія OpenMap>/OpenMap/Data/Forever/Explore.lua
+```
+Рівні зон, квести й таємниці редагуються вручну в `Data/Zones.lua`.
+
 `Libs/` містить вбудовані бібліотеки (LibStub, CallbackHandler-1.0, HereBeDragons, LibDataBroker-1.1).
 **LibDBIcon-1.0** не зберігається в репозиторії: його підтягує BigWigs packager (див. `.pkgmeta`).
 Без нього аддон використовує власну кнопку біля мінікарти.
@@ -49,4 +55,4 @@ lua5.1 tests/hbd_smoke.lua       # перевірка справжньої HereB
    і завантажить його на GitHub Releases, CurseForge та Wago.
 
 ## Ліцензія
-All Rights Reserved — див. [LICENSE](LICENSE). Бібліотеки в `Libs/` мають власні ліцензії.
+All Rights Reserved — див. [LICENSE](LICENSE). Бібліотеки в `Libs/` мають власні ліцензії, дані в `Data/Places.lua` походять з OpenMap (MIT, див. [Data/LICENSE-OpenMap.txt](Data/LICENSE-OpenMap.txt)).

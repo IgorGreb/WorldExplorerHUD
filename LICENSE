@@ -26,6 +26,8 @@ distributed under their own licenses, which take precedence for those files:
   - HereBeDragons-2.0 / HereBeDragons-Pins-2.0 — BSD, Nevcairiel
   - LibDataBroker-1.1 — Public Domain
   - LibDBIcon-1.0 — license as published by its authors (bundled at package time)
+The file "Data/Places.lua" is derived from OpenMap and is NOT covered by this
+license either: MIT License, OpenMap contributors (see Data/LICENSE-OpenMap.txt).
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,

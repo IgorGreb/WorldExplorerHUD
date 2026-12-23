@@ -219,7 +219,7 @@ check(acc["Mul Gore"] == nil and acc["Zephras Isle"] == nil, "alias keys removed
 check(acc["Mulgore"].discoveredSubzones["Bloodhoof Village"] and acc["Mulgore"].discoveredSubzones["Thunder Bluff"], "alias records merged, case normalized")
 check(acc["Mulgore"].completedQuests[1] and acc["Mulgore"].completedQuests[2], "quests merged")
 check(acc["Mulgore"].extraSubzones["Some Hut"] and not acc["Mulgore"].discoveredSubzones["Some Hut"], "non-DB subzone moved to extra")
-check(acc["Isle of Zefris"].discoveredSubzones["Galecliff"] and #acc["Isle of Zefris"].customPins == 1, "Zephras -> Zefris")
+check(acc["Isle of Zefris"].extraSubzones["Galecliff"] and #acc["Isle of Zefris"].customPins == 1, "Zephras -> Zefris")
 check(acc["Elwynn Forest"].discoveredSubzones["My Spot2"], "custom pin kept as point")
 check(acc["Elwynn Forest"].extraSubzones["Lion's Pride Inn"], "Elwynn extra")
 check(WorldExplorerDB.characters["Alice-Forever"].zones["Mulgore"].discoveredSubzones["Thunder Bluff"], "char alias migrated")
@@ -232,19 +232,19 @@ check(migratedMsg, "migration message shown")
 fire("PLAYER_ENTERING_WORLD")
 local st = WE.Tracker:GetZoneStats(nil, false)
 check(st.zoneKey == "Elwynn Forest", "localized zone text resolves via mapID (got " .. tostring(st.zoneKey) .. ")")
-check(st.subTotal == 6, "subTotal derived from points (6), got " .. tostring(st.subTotal))
+check(st.subTotal == 12, "subTotal derived from points (12), got " .. tostring(st.subTotal))
 check(st.subFound == 1 and st.extraFound == 1, "only DB points counted: found=" .. st.subFound .. " extra=" .. st.extraFound)
-check(st.mapPct == 17, "pct 1/6 = 17, got " .. st.mapPct)
+check(st.mapPct == 8, "pct 1/12 = 8, got " .. st.mapPct)
 check(st.questsTotal == 33, "quest total = #quest list (33), got " .. tostring(st.questsTotal))
 -- localized subzone text unknown to DB -> extra, not inflating %
 goTo(1429, 0.30, 0.30, "Ферма Маклюра")
 st = WE.Tracker:GetZoneStats(nil, false)
 check(st.subFound == 1 and st.extraFound == 2, "localized subzone goes to extra")
--- proximity discovers Northshire (48.2, 41.5) regardless of locale
-goTo(1429, 0.482, 0.415, "Долина Нортшир")
+-- proximity discovers Northshire (56.2, 37.9) regardless of locale
+goTo(1429, 0.562, 0.379, "Долина Нортшир")
 st = WE.Tracker:GetZoneStats(nil, false)
 check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Northshire Valley"], "proximity discovery")
-check(st.subFound == 2 and st.mapPct == 33, "2/6 = 33%")
+check(st.subFound == 2 and st.mapPct == 17, "2/12 = 17%")
 -- micro map (cave) resolves to parent zone, coords from zone map
 goTo(9001, 0.5, 0.5, "")
 check(WE:GetCurrentZone().key == "Elwynn Forest" and WE:GetCurrentZone().mapID == 1429, "micro map walks up to zone")
@@ -276,7 +276,7 @@ maps[2001].name = "Isle of Zefris"
 -- Bob discovers Goldshire too; Alice unmarks in character scope -> account keeps it (Bob)
 state.player = "Bob"; package.loaded = package.loaded
 WE.Tracker.GetCharKey = function() return state.player .. "-Forever" end
-goTo(1429, 0.421, 0.658, "")
+goTo(1429, 0.418, 0.653, "")
 check(WorldExplorerDB.characters["Bob-Forever"].zones["Elwynn Forest"].discoveredSubzones["Goldshire"], "Bob found Goldshire")
 state.player = "Alice"
 WE.Tracker:SetDiscoveryState("Elwynn Forest", "discoveredSubzones", "Goldshire", false, false)
@@ -299,7 +299,7 @@ goTo(1429, 0.70, 0.40, "")
 WorldMapFrame.shown = true; state.viewMap = 1429
 WE.MapPins:Refresh()
 local secretPin = WorldPins(function(b) return b.kind == "secret" end)[1]
-check(#WorldPins() == 8, "6 points + 1 secret + 1 migrated custom pin on Elwynn, got " .. #WorldPins())
+check(#WorldPins() == 14, "12 points + 1 secret + 1 migrated custom pin on Elwynn, got " .. #WorldPins())
 check(secretPin ~= nil and secretPin.pointTitle == WE:L("secretPinPrefix") .. "Abandoned Camp", "secret pin placed with localized prefix")
 secretPin.scripts.OnClick(secretPin, "LeftButton")
 check(_G.WorldExplorerCompass.shown, "compass shown while tracking")
@@ -323,7 +323,7 @@ check(_G.WorldExplorerCompass.shown, "tracking explored point stays active until
 local floatPin = MiniPins(function(b) return b.pointKey == "Goldshire" end)[1]
 check(floatPin and MockPins.mini[floatPin].float == true, "tracked target floats on minimap edge")
 check(#MiniPins(function(b) return b.isDiscovered and b.pointKey ~= "Goldshire" end) == 0, "minimap hides explored points (except target)")
-goTo(1429, 0.421, 0.658, ""); tick()
+goTo(1429, 0.418, 0.653, ""); tick()
 check(not _G.WorldExplorerCompass.shown, "arrival ends tracking")
 -- dungeon map viewed: no pins
 maps[9100] = { name = "Deadmines", mapType = 4, parentMapID = 1436 }
@@ -334,7 +334,7 @@ state.viewMap = 1415; WE.MapPins:Refresh()
 check(#WorldPins() == 0, "no pins on continent map")
 -- view another zone while standing in Elwynn: world pins for Westfall, minimap stays Elwynn
 state.viewMap = 1436; WE.MapPins:Refresh()
-check(#WorldPins() == 8, "Westfall world pins, got " .. #WorldPins())
+check(#WorldPins() == 14, "Westfall world pins, got " .. #WorldPins())
 check(#MiniPins(function(b) return b.zoneKey ~= "Elwynn Forest" end) == 0, "minimap pins only for current zone")
 check(WE.MapPins._zonePins["Elwynn Forest"] and #WE.MapPins._zonePins["Elwynn Forest"].world == 0, "Elwynn world pins released")
 -- close map: all world pins released
@@ -349,7 +349,7 @@ WorldMapFrame.shown = true; state.viewMap = 1429
 SlashCmdList["WORLDEXPLORER"]("pins")
 check(#WorldPins() == 0, "/we pins hides world pins")
 SlashCmdList["WORLDEXPLORER"]("pins")
-check(#WorldPins() == 8, "/we pins shows them again")
+check(#WorldPins() == 14, "/we pins shows them again")
 -- frames are pooled, not leaked
 local before = MockPins.created
 for _ = 1, 50 do WE.MapPins:Refresh() end
@@ -438,7 +438,7 @@ check(model.sections[1].name == "Eastern Kingdoms" and model.sections[2].name ==
 local elw
 for _, r in ipairs(model.sections[1].rows) do if r.key == "Elwynn Forest" then elw = r end end
 local st = WE.Tracker:GetZoneStats("Elwynn Forest", false)
-check(elw and elw.done == st.subFound and elw.total == 6, "Elwynn row matches zone stats")
+check(elw and elw.done == st.subFound and elw.total == 12, "Elwynn row matches zone stats")
 local ekCount = 0
 for _, m in pairs(WE.ZoneData) do if m.continent == "Eastern Kingdoms" then ekCount = ekCount + 1 end end
 check(#model.sections[1].rows == ekCount, "all EK zones listed when not hiding")
@@ -475,7 +475,7 @@ chat = {}; Sounds = 0
 goTo(1436, wf[1].x / 100, wf[1].y / 100, "")
 check(toast and toast:IsShown(), "toast shown on discovery")
 check(toast.title.text == wf[1].name, "toast title = area name")
-check(toast.sub.text:find("1/8", 1, true), "toast shows zone progress 1/8: " .. tostring(toast.sub.text))
+check(toast.sub.text:find("1/14", 1, true), "toast shows zone progress 1/14: " .. tostring(toast.sub.text))
 check(Sounds > 0, "discovery sound played")
 local chatLine = false
 for _, m in ipairs(chat) do if m:find(wf[1].name, 1, true) then chatLine = true end end
@@ -647,7 +647,7 @@ local v3 = {
 chat = {}
 load(v3); fire("ADDON_LOADED", "WorldExplorerHUD")
 local cache = WorldExplorerDB.mapIDCache
-check(WorldExplorerDB.schemaVersion == 4, "schema 3 -> 4")
+check(WorldExplorerDB.schemaVersion == WE.Tracker.SCHEMA_VERSION, "schema 3 -> current")
 check(cache[2001] == "Isle of Zefris", "valid learned zone kept")
 check(count(cache) == 1, "suspicious cache entries dropped (left " .. count(cache) .. ")")
 check(WorldExplorerDB.account.zones["Elwynn Forest"].discoveredSubzones["Goldshire"], "progress untouched by cache cleanup")
@@ -685,7 +685,7 @@ fire("ADDON_LOADED", "WorldExplorerHUD")
 local flying, onTaxi = true, false
 IsFlying = function() return flying end
 UnitOnTaxi = function() return onTaxi end
-goTo(1429, 0.482, 0.415, "Northshire Valley")
+goTo(1429, 0.562, 0.379, "Northshire Valley")
 tick()
 local fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
 check(not (fz and fz.discoveredSubzones["Northshire Valley"]), "flying: point not marked")
@@ -694,7 +694,7 @@ tick()
 fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
 check(not (fz and fz.extraSubzones["Some Farm"]), "flying: extra subzone not marked")
 flying, onTaxi = false, true
-goTo(1429, 0.482, 0.415, "Northshire Valley")
+goTo(1429, 0.562, 0.379, "Northshire Valley")
 tick()
 fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
 check(not (fz and fz.discoveredSubzones["Northshire Valley"]), "flight path: point not marked")
@@ -703,7 +703,7 @@ state.x, state.y, state.subText = 0.30, 0.30, "Some Farm" -- landed, no zone eve
 tick()
 fz = WE.Tracker:GetZoneRecords("Elwynn Forest")
 check(fz and fz.extraSubzones["Some Farm"], "after landing: extra subzone marked on the next tick")
-state.x, state.y, state.subText = 0.482, 0.415, "Northshire Valley"
+state.x, state.y, state.subText = 0.562, 0.379, "Northshire Valley"
 tick()
 check(WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones["Northshire Valley"], "on foot: point marked")
 IsFlying, UnitOnTaxi = nil, nil
@@ -721,7 +721,7 @@ C_MapExplorationInfo = {
     -- a huge hitRect over the whole map: the old check marked every point from this
     GetExploredMapTextures = function() return { { hitRect = { left = 0, right = 1002, top = 0, bottom = 668 } } } end,
 }
-exploredAt["0.421,0.658"] = true -- Goldshire is open in the game
+exploredAt["0.418,0.653"] = true -- Goldshire is open in the game
 goTo(1429, 0.10, 0.10, "")
 local gz = WE.Tracker:GetZoneRecords("Elwynn Forest")
 check(gz.discoveredSubzones["Goldshire"], "game-explored point synced")
@@ -785,6 +785,124 @@ WOW_PROJECT_ID = 99
 load(nil)
 check(WE.IsForeverClient() and WE:GetZoneMeta("Isle of Zefris") ~= nil, "Forever client keeps its zones")
 WOW_PROJECT_ID = nil
+
+---------------------------------------------------------------- 15. 0.9.0: full place list
+-- the generated data itself
+load(nil)
+local zoneCount, placeCount = 0, 0
+for zone, data in pairs(WE.PlaceData) do
+    zoneCount = zoneCount + 1
+    check(WE.ZoneData[zone] ~= nil and WE.ZoneData[zone].mapIDs[1] == data.mapID, zone .. ": zone exists with the same map ID")
+    local names, bad = {}, nil
+    for _, p in ipairs(data.places) do
+        placeCount = placeCount + 1
+        if names[p.name:lower()] then bad = "repeated " .. p.name end
+        names[p.name:lower()] = true
+        if not (p.x > 0 and p.x < 100 and p.y > 0 and p.y < 100) then bad = "coordinates of " .. p.name end
+        if #p.areas == 0 or not (p.left and p.top) then bad = "no area data for " .. p.name end
+    end
+    check(not bad, zone .. ": " .. tostring(bad))
+end
+check(zoneCount == 43 and placeCount == 549, "43 zones, 549 places, got " .. zoneCount .. ", " .. placeCount)
+for zone, renames in pairs(WE.RenamedPlaces) do
+    for old, new in pairs(renames) do
+        check(not WE:FindDiscoveryPoint(WE.ZoneData[zone], old) and WE:FindDiscoveryPoint(WE.ZoneData[zone], new),
+            zone .. ": rename " .. old .. " -> " .. new)
+    end
+end
+for key, meta in pairs(WE.ZoneData) do
+    check(#meta.discoveryPoints > 0 or key == "Isle of Zefris", key .. " has places")
+end
+
+-- schema 4 -> 5 keeps progress
+local function record(discovered, extra, pins, more)
+    local rec = { discoveredSubzones = discovered, extraSubzones = extra, completedQuests = {}, questTitles = {},
+        secretsFound = {}, learnedPins = {}, customPins = pins }
+    for k, v in pairs(more or {}) do rec[k] = v end
+    return rec
+end
+load({
+    schemaVersion = 4,
+    account = { zones = {
+        ["Western Plaguelands"] = record({ ["Andorhal"] = true, ["Hearthglen"] = true }, {}, {}),
+        ["Hillsbrad Foothills"] = record({ ["Tower Point"] = true }, { ["Darrow Hill"] = true }, {}),
+        ["Westfall"] = record({ ["Moonbrook"] = true, ["The Dead Acre"] = true, ["Camp"] = true }, {},
+            { { name = "The Dead Acre", x = 1, y = 1 }, { name = "Camp", x = 2, y = 2 } }),
+        ["Azshara"] = record({}, { ["Old mark"] = true }, {}),
+        ["map:1447"] = record({}, { ["Ursolan"] = true, ["Timbermaw Hold"] = true }, {}, { displayName = "Azshara" }),
+    } },
+    characters = { ["Alice-Forever"] = { level = 60, zones = {
+        ["Western Plaguelands"] = record({ ["Andorhal"] = true }, {}, nil, { completedAt = 5 }),
+        ["Westfall"] = record({ ["The Dead Acre"] = true }, {}, nil),
+        ["map:1447"] = record({}, { ["Ursolan"] = true }, nil),
+    } } },
+})
+chat = {}
+fire("ADDON_LOADED", "WorldExplorerHUD")
+acc = WorldExplorerDB.account.zones
+local alice = WorldExplorerDB.characters["Alice-Forever"].zones
+check(WorldExplorerDB.schemaVersion == 5, "schema 4 -> 5")
+check(acc["Western Plaguelands"].discoveredSubzones["Ruins of Andorhal"] and acc["Western Plaguelands"].discoveredSubzones["Hearthglen"]
+    and not acc["Western Plaguelands"].discoveredSubzones["Andorhal"], "renamed place keeps its mark (account)")
+check(alice["Western Plaguelands"].discoveredSubzones["Ruins of Andorhal"], "renamed place keeps its mark (character)")
+check(alice["Western Plaguelands"].completedAt == nil, "zone with new places is no longer complete")
+check(acc["Hillsbrad Foothills"].extraSubzones["Tower Point"], "place that left the database stays as an extra area")
+check(acc["Hillsbrad Foothills"].discoveredSubzones["Darrow Hill"] and not acc["Hillsbrad Foothills"].extraSubzones["Darrow Hill"],
+    "visited extra area that joined the database becomes discovered")
+check(acc["map:1447"] == nil and alice["map:1447"] == nil and acc["Azshara"].discoveredSubzones["Ursolan"]
+    and acc["Azshara"].extraSubzones["Old mark"], "record of a zone that joined the database moved and merged")
+check(alice["Azshara"].discoveredSubzones["Ursolan"], "character record moved too")
+check(acc["Westfall"].customPins[1].name == "The Dead Acre *" and acc["Westfall"].discoveredSubzones["The Dead Acre *"]
+    and not acc["Westfall"].discoveredSubzones["The Dead Acre"] and acc["Westfall"].discoveredSubzones["Camp"],
+    "custom pin named like a new place is renamed with its mark")
+check(alice["Westfall"].discoveredSubzones["The Dead Acre *"] and not alice["Westfall"].discoveredSubzones["The Dead Acre"],
+    "custom pin mark renamed for the character")
+
+-- what the game has explored: own area, own map piece, achievement
+load(nil); fire("ADDON_LOADED", "WorldExplorerHUD")
+local openAreas, openPieces, earned = {}, {}, nil
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_MapExplorationInfo = {
+    GetExploredAreaIDsAtPosition = function() return openAreas end,
+    GetExploredMapTextures = function() return openPieces end,
+}
+GetAchievementInfo = function(id)
+    return id, "Explore", 10, earned ~= nil, 1, 1, 26, "", 0, 0, "", false, earned
+end
+local function found(name) return WE.Tracker:GetZoneRecords("Elwynn Forest").discoveredSubzones[name] end
+state.subText = ""
+openAreas = { 12345 }
+goTo(1429, 0.4184, 0.6526, "")
+check(not found("Goldshire"), "a neighbouring area's ID does not count, even when standing close")
+openAreas = { 87 }
+chat = {}
+fire("MAP_EXPLORATION_UPDATED")
+check(found("Goldshire") and not found("Tower of Azora"), "own area ID counts, for that place only")
+check(chat[1] and chat[1]:find("Goldshire", 1, true), "place the game has just opened is announced")
+openAreas, openPieces = {}, { { offsetX = 548, offsetY = 295 }, { offsetX = 300, offsetY = 600 } }
+fire("MAP_EXPLORATION_UPDATED")
+check(found("Tower of Azora") and not found("Northshire Valley"), "own map piece counts within the tolerance")
+earned = false
+fire("MAP_EXPLORATION_UPDATED")
+check(not found("Northshire Valley"), "achievement of another character does not count")
+earned = true
+chat = {}
+fire("MAP_EXPLORATION_UPDATED")
+check(WE.Tracker:GetZoneStats("Elwynn Forest", false).mapPct == 100, "earned achievement: zone fully explored")
+check(#chat == 0, "map data that arrives in bulk is not announced")
+C_MapExplorationInfo, CreateVector2D, GetAchievementInfo = nil, nil, nil
+
+-- Classic Era: areas the client does not know are hidden, but only if it knows any
+WOW_PROJECT_ID = 2
+C_Map.GetAreaInfo = function(id) return id ~= 87 and "Area" or nil end
+load(nil)
+check(#WE.ZoneData["Elwynn Forest"].discoveryPoints == 11 and not WE:FindDiscoveryPoint(WE.ZoneData["Elwynn Forest"], "Goldshire"),
+    "Classic: unknown area hidden")
+check(WE.ZoneData["Riverglades"] == nil and WE.ZoneData["Shen'dralas"] == nil and WE.ZoneData["Azshara"] ~= nil, "Classic: new Forever zones hidden")
+C_Map.GetAreaInfo = function() return nil end
+load(nil)
+check(#WE.ZoneData["Elwynn Forest"].discoveryPoints == 12, "Classic: nothing hidden when the client knows no areas")
+C_Map.GetAreaInfo, WOW_PROJECT_ID = nil, nil
 
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

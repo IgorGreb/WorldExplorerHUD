@@ -7,7 +7,7 @@ local Tracker = WE.Tracker
 local STRICT_PROXIMITY_RADIUS = 1.25
 
 -- 2: zones keyed by uiMapID (0.5.0). 3: quest-title / custom-pin cleanup (0.7.1).
-local SCHEMA_VERSION = 4
+local SCHEMA_VERSION = 5
 Tracker.SCHEMA_VERSION = SCHEMA_VERSION
 
 local function CountKeys(tbl)
@@ -380,6 +380,96 @@ local function CleanMapIDCache(db)
     end
 end
 
+-- Schema 5 (0.9.0): the full place list. Keeps everything the player had found:
+--  * zones that joined the database ("map:<id>" records) move to their own key;
+--  * places are matched by current name, then through WE.RenamedPlaces, and marks the
+--    database no longer has go to extraSubzones;
+--  * extra subzones that are database places now become discovered places;
+--  * custom pins that carry a new place's name get a suffix, together with their mark.
+local function RekeyKnownZones(zonesTbl, isAccount)
+    local moves = {}
+    for key in pairs(zonesTbl) do
+        local mapID = type(key) == "string" and tonumber(key:match("^map:(%d+)$"))
+        local known = mapID and WE:GetStaticZoneKey(mapID)
+        if known then moves[key] = known end
+    end
+    for key, known in pairs(moves) do
+        local rec = NormalizeZone(zonesTbl[key], isAccount)
+        zonesTbl[key] = nil
+        if zonesTbl[known] then
+            MergeZone(NormalizeZone(zonesTbl[known], isAccount), rec)
+        else
+            zonesTbl[known] = rec
+        end
+        zonesTbl[known].displayName = nil
+    end
+end
+
+local function MovePlaces(zoneKey, rec, pinRenames, customNames)
+    local meta = WE:GetZoneMeta(zoneKey)
+    if not meta then return end
+    local function currentPlace(name)
+        return WE:FindDiscoveryPoint(meta, name) or WE:FindDiscoveryPoint(meta, WE:GetRenamedPlace(zoneKey, name))
+    end
+
+    local discovered, extra = {}, {}
+    for name, v in pairs(rec.discoveredSubzones) do
+        if v then
+            local place = currentPlace(name)
+            if pinRenames[name] then
+                discovered[pinRenames[name]] = true
+            elseif customNames[name] then
+                discovered[name] = true
+            elseif place then
+                discovered[place.name] = true
+            else
+                extra[name] = true
+            end
+        end
+    end
+    for name, v in pairs(rec.extraSubzones) do
+        if v then
+            local place = currentPlace(name)
+            if place then discovered[place.name] = true else extra[name] = true end
+        end
+    end
+    rec.discoveredSubzones, rec.extraSubzones = discovered, extra
+
+    -- The zone may have more places now: let "fully explored" be announced again.
+    for _, pt in ipairs(meta.discoveryPoints) do
+        if not discovered[pt.name] then
+            rec.completedAt = nil
+            break
+        end
+    end
+end
+
+local function MigrateToV5(db)
+    RekeyKnownZones(db.account.zones, true)
+    for _, entry in pairs(db.characters) do
+        entry.zones = entry.zones or {}
+        RekeyKnownZones(entry.zones, false)
+    end
+
+    local pinRenames, customNames = {}, {}
+    for zoneKey, rec in pairs(db.account.zones) do
+        NormalizeZone(rec, true)
+        pinRenames[zoneKey], customNames[zoneKey] = {}, {}
+        for _, p in ipairs(rec.customPins) do
+            local unique = UniqueCustomName(zoneKey, p.name)
+            if unique ~= p.name then pinRenames[zoneKey][p.name] = unique end
+            p.name = unique
+            customNames[zoneKey][unique] = true
+        end
+        MovePlaces(zoneKey, rec, pinRenames[zoneKey], customNames[zoneKey])
+    end
+    for _, entry in pairs(db.characters) do
+        for zoneKey, rec in pairs(entry.zones) do
+            MovePlaces(zoneKey, NormalizeZone(rec, false), pinRenames[zoneKey] or {}, customNames[zoneKey] or {})
+        end
+    end
+end
+
 -- Returns true only when the zone-key format changed (that is what the chat notice says).
 function Tracker:MigrateSavedVariables()
     local db = WorldExplorerDB
@@ -397,6 +487,9 @@ function Tracker:MigrateSavedVariables()
     end
     if from < 4 then
         CleanMapIDCache(db)
+    end
+    if from < 5 then
+        MigrateToV5(db)
     end
     db.schemaVersion = SCHEMA_VERSION
     return from < 2
@@ -437,43 +530,94 @@ function Tracker:SyncCompletedQuests(zoneKey)
     return changed
 end
 
--- Asks the game whether it has explored the spot (x, y in 0-100) on the map.
--- true / false, or nil when the client cannot tell.
--- Earlier versions compared the point with each explored texture's hitRect, but
--- hitRect is the texture's whole bounding box, so points next to an explored area
--- were marked as well.
-function Tracker:GameExploredAt(mapID, x, y)
-    if not (mapID and x and y and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition
-        and CreateVector2D) then
-        return nil
-    end
-    local ok, ids = pcall(C_MapExplorationInfo.GetExploredAreaIDsAtPosition, mapID, CreateVector2D(x / 100, y / 100))
-    if not ok then return nil end
-    return (type(ids) == "table" and #ids > 0) and true or false
+-- Has this character earned the zone's "Explore <zone>" achievement? Achievements are
+-- shared by the account, so one earned by another character does not count.
+local function ZoneAchievementEarned(meta)
+    if not (meta and meta.achievement and GetAchievementInfo) then return false end
+    local ok, _, _, _, completed, _, _, _, _, _, _, _, _, earnedByMe = pcall(GetAchievementInfo, meta.achievement)
+    return ok and completed == true and earnedByMe ~= false
 end
 
-function Tracker:SyncFogOfWarOverlays(mapID, zoneKey)
-    if not mapID or not zoneKey then return false end
+-- How far (map art pixels) a revealed piece's corner may sit from the database's:
+-- the client may draw a newer art of the zone, with its pieces moved a little.
+local PIECE_TOLERANCE = 8
+
+-- Returns a function(pt) that says whether the game has explored the place:
+-- true / false, or nil when the client cannot tell. A place is explored when
+--  * the zone's Explore achievement is earned by this character, or
+--  * its own piece of the map is revealed, or
+--  * one of its own areas is explored where the place is. (Neighbouring areas overlap
+--    there, so another area's ID does not count.)
+function Tracker:GetExploredCheck(mapID, meta)
+    if not (mapID and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition
+        and CreateVector2D) then
+        return function() return nil end
+    end
+    if ZoneAchievementEarned(meta) then return function() return true end end
+
+    local pieces = {}
+    if C_MapExplorationInfo.GetExploredMapTextures then
+        local ok, textures = pcall(C_MapExplorationInfo.GetExploredMapTextures, mapID)
+        if ok and type(textures) == "table" then pieces = textures end
+    end
+
+    return function(pt)
+        for _, piece in ipairs(pieces) do
+            if piece.offsetX and piece.offsetY and math.abs(piece.offsetX - pt.left) <= PIECE_TOLERANCE
+                and math.abs(piece.offsetY - pt.top) <= PIECE_TOLERANCE then
+                return true
+            end
+        end
+        local ok, ids = pcall(C_MapExplorationInfo.GetExploredAreaIDsAtPosition, mapID,
+            CreateVector2D(pt.x / 100, pt.y / 100))
+        if not ok then return nil end
+        for _, id in ipairs(type(ids) == "table" and ids or {}) do
+            for _, own in ipairs(pt.areas) do
+                if id == own then return true end
+            end
+        end
+        return false
+    end
+end
+
+-- Takes over what the game has explored on the map. With announce = true, a place that
+-- appears after the first look at the zone in this session is announced as a discovery.
+-- Many at once are not discoveries but map data that arrived late (login): kept silent.
+local MAX_ANNOUNCED = 2
+function Tracker:SyncFogOfWarOverlays(mapID, zoneKey, announce)
+    if not mapID or not zoneKey or self.syncing then return false end
     local meta = WE:GetZoneMeta(zoneKey)
     if not meta or not meta.discoveryPoints then return false end
 
-    local charZone, accZone
-    local changed = false
+    local isExplored = self:GetExploredCheck(mapID, meta)
+    local known = self:GetZoneRecords(zoneKey)
+    local found = {}
     for _, pt in ipairs(meta.discoveryPoints) do
-        if not (charZone and charZone.discoveredSubzones[pt.name]) then
-            local explored = self:GameExploredAt(mapID, pt.x, pt.y)
-            if explored == nil then return changed end -- client cannot tell: leave it to proximity
-            if explored then
-                if not charZone then charZone, accZone = self:EnsureZoneRecord(zoneKey) end
-                if charZone and not charZone.discoveredSubzones[pt.name] then
-                    charZone.discoveredSubzones[pt.name] = true
-                    accZone.discoveredSubzones[pt.name] = true
-                    changed = true
-                end
-            end
+        if not (known and known.discoveredSubzones[pt.name]) then
+            local explored = isExplored(pt)
+            if explored == nil then return false end -- client cannot tell: leave it to proximity
+            if explored then table.insert(found, pt) end
         end
     end
-    return changed
+
+    self.syncedZones = self.syncedZones or {}
+    announce = announce and self.syncedZones[zoneKey] and #found <= MAX_ANNOUNCED
+    self.syncedZones[zoneKey] = true
+    if #found == 0 then return false end
+
+    local charZone, accZone = self:EnsureZoneRecord(zoneKey)
+    local ctx = { key = zoneKey, name = WE:GetZoneDisplayName(zoneKey) }
+    self.syncing = true -- DiscoverPoint refreshes the pins, which sync again
+    for _, pt in ipairs(found) do
+        if announce then
+            self:DiscoverPoint(ctx, pt.name, WE:GetLocalizedPointName(pt))
+        else
+            charZone.discoveredSubzones[pt.name] = true
+            accZone.discoveredSubzones[pt.name] = true
+        end
+    end
+    self.syncing = nil
+    return true
 end
 
 -- /we recheck: unmarks the current character's discovery points in the current
@@ -484,10 +628,11 @@ function Tracker:RecheckCurrentZone()
     local ctx = WE:GetCurrentZone()
     if not ctx or not ctx.mapID or not ctx.meta or not ctx.meta.discoveryPoints then return nil, ctx end
     local charZone = self:GetZoneRecords(ctx.key)
+    local isExplored = self:GetExploredCheck(ctx.mapID, ctx.meta)
     local removed = {}
     for _, pt in ipairs(ctx.meta.discoveryPoints) do
         if charZone and charZone.discoveredSubzones[pt.name] then
-            local explored = self:GameExploredAt(ctx.mapID, pt.x, pt.y)
+            local explored = isExplored(pt)
             if explored == nil then return nil, ctx end
             if explored == false then
                 self:SetDiscoveryState(ctx.key, "discoveredSubzones", pt.name, false, false)
@@ -657,9 +802,15 @@ function Tracker:CheckProximityToPins(ctx)
     end
 
     if meta and meta.discoveryPoints then
+        local isExplored
         for _, pt in ipairs(meta.discoveryPoints) do
             if not isDone("discoveredSubzones", pt.name) then
-                local reached = (enteredPoint == pt) or (px and Dist(px, py, pt.x, pt.y) <= STRICT_PROXIMITY_RADIUS)
+                local reached = enteredPoint == pt
+                if not reached and px and Dist(px, py, pt.x, pt.y) <= STRICT_PROXIMITY_RADIUS then
+                    -- being close counts only when the client cannot tell what is explored
+                    isExplored = isExplored or self:GetExploredCheck(ctx.mapID, meta)
+                    reached = isExplored(pt) ~= false
+                end
                 if reached then
                     changed = self:DiscoverPoint(ctx, pt.name, WE:GetLocalizedPointName(pt)) or changed
                     charZone, accZone = self:GetZoneRecords(ctx.key)
@@ -704,7 +855,7 @@ function Tracker:RecordCurrentLocation()
     self:EnsureZoneRecord(ctx.key, ctx.name)
     self:SyncCompletedQuests(ctx.key)
     if ctx.mapID then
-        self:SyncFogOfWarOverlays(ctx.mapID, ctx.key)
+        self:SyncFogOfWarOverlays(ctx.mapID, ctx.key, true)
     end
 
     if not self:CanDiscoverHere() then

@@ -177,7 +177,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "MAP_EXPLORATION_UPDATED" then
         -- the game opened part of the map: take that over at once
         local ctx = WE:GetCurrentZone()
-        if ctx and ctx.mapID and WE.Tracker:SyncFogOfWarOverlays(ctx.mapID, ctx.key) then
+        if ctx and ctx.mapID and WE.Tracker:SyncFogOfWarOverlays(ctx.mapID, ctx.key, true) then
             if Alive("UI") then WE.UI:Refresh() end
             if Alive("MapPins") then WE.MapPins:Refresh() end
         end

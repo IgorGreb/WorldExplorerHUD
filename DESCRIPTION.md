@@ -4,10 +4,10 @@ Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-wo
 
 ## Features
 - **549 places in 43 zones** — the full list of areas the game reveals on the map, with positions from the game's own data.
-- **Exploration progress** — a movable HUD shows area, quest and secret progress for your current zone. Zones are recognised by map ID, so the addon works with any client language.
-- **Explorer's Journal** — every zone grouped by continent, with progress bars, a "hide unvisited" filter and click-to-open on the world map (`/we journal`).
+- **Exploration progress** — a movable HUD shows the progress of your current zone and the nearest unexplored place with distance and direction. It has a compact mode and adjustable size. Zones are recognised by map ID, so the addon works with any client language.
+- **Explorer's Journal** — every zone grouped by continent, with search and filters. Select a zone to see what is left to find there, start tracking a place or open the map (`/we journal`).
 - **World map and minimap pins** — discovery points and secrets with tooltips, optional spoiler hints and right-click status toggling. Pins sit on the map's own layer and scale with zoom.
-- **Point tracking** — click a pin to track the distance in meters, feet or both. The target floats on the minimap edge and tracking ends automatically when you arrive.
+- **Point tracking** — click a pin (or "Track" in the Journal) to see the direction and the distance in meters, feet or both. The target floats on the minimap edge and tracking ends automatically when you arrive.
 - **Discovery toasts** — a pop-up for every new area, secret and fully explored zone, showing zone progress. Toasts, sound and chat messages can be switched on and off separately.
 - **Custom pins** — add your own pins at your position (`/we addpin Name`). Shift+Right-Click deletes a custom pin.
 - **Character or account-wide progress** — switch at any time. Unmarking a point on one character never erases another character's progress.
@@ -26,7 +26,7 @@ Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-wo
 - `/we account` — character / account-wide progress
 - `/we hints` — toggle secret hints
 - `/we lang` — switch language (`/we lang en`, `/we lang ua`)
-- `/we lock` / `/we toggle` — lock / show-hide the HUD
+- `/we lock` / `/we toggle` / `/we compact` — lock / show-hide / compact HUD
 - `/we help` — all commands
 
 ---
@@ -39,10 +39,10 @@ Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-wo
 
 ### Можливості
 - **549 місць у 43 зонах** — повний перелік місць, які гра відкриває на карті, з координатами з даних самої гри.
-- **Прогрес дослідження** — HUD, який можна перетягувати, показує прогрес поточної зони: відкриті місця, здані квести та знайдені таємниці. Зони розпізнаються за ID карти, тому аддон працює з клієнтом гри будь-якою мовою.
-- **Журнал дослідника** — усі зони згруповані за континентами, з прогрес-барами, фільтром «сховати невідвідані» та відкриттям зони на карті світу одним кліком (`/we journal`).
+- **Прогрес дослідження** — HUD, який можна перетягувати, показує прогрес поточної зони та найближче недосліджене місце з відстанню й напрямком. Є компактний режим і зміна розміру. Зони розпізнаються за ID карти, тому аддон працює з клієнтом гри будь-якою мовою.
+- **Журнал дослідника** — усі зони згруповані за континентами, з пошуком і фільтрами. Виберіть зону, щоб побачити, що в ній лишилося знайти, увімкнути компас до місця або відкрити карту (`/we journal`).
 - **Точки на карті світу та мінікарті** — місця відкриттів і таємниці з підказками, зокрема необов'язковими спойлерами. Статус точки перемикається правим кліком. Точки лежать в окремому шарі карти й масштабуються разом із нею.
-- **Відстеження точки** — клацніть на точку, щоб бачити відстань до неї в метрах, футах або в обох одиницях. Ціль видно на краю мінікарти, а відстеження завершується саме, щойно ви доходите до місця.
+- **Відстеження точки** — клацніть на точку (або «Вести» в журналі), щоб бачити напрямок і відстань до неї в метрах, футах або в обох одиницях. Ціль видно на краю мінікарти, а відстеження завершується саме, щойно ви доходите до місця.
 - **Сповіщення про відкриття** — спливаюче вікно з прогресом зони для кожного нового місця, таємниці та повністю дослідженої зони. Сповіщення, звук і повідомлення в чаті вмикаються окремо.
 - **Власні точки** — створюйте власні точки там, де ви стоїте (`/we addpin Назва`). Shift+ПКМ видаляє власну точку.
 - **Прогрес персонажа або всього акаунта** — перемикайтеся будь-коли. Якщо зняти позначку на одному персонажі, прогрес інших не зміниться.
@@ -61,5 +61,5 @@ Also runs on **Classic Era** and **TBC Anniversary**. There it covers the old-wo
 - `/we account` — прогрес персонажа / всього акаунта
 - `/we hints` — показати / сховати підказки таємниць
 - `/we lang` — змінити мову (`/we lang en`, `/we lang ua`)
-- `/we lock` / `/we toggle` — заблокувати / показати чи сховати HUD
+- `/we lock` / `/we toggle` / `/we compact` — заблокувати / показати чи сховати / компактний HUD
 - `/we help` — усі команди

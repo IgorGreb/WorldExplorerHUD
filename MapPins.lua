@@ -114,8 +114,7 @@ local function Pin_OnClick(self, mouseButton)
             DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("customPinDeleted"), self.pointTitle))
             if IsTracked(self.zoneKey, self.kind, self.pointKey) then activeTarget = nil end
             GameTooltip:Hide()
-            if WE.UI then WE.UI:Refresh() end
-            MapPins:Refresh()
+            WE:RequestRefresh("pins", "ui")
         end
         return
     end
@@ -129,30 +128,13 @@ local function Pin_OnClick(self, mouseButton)
         if not newState and accountScope then
             DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("unmarkedAllChars"), self.pointTitle))
         end
-        if WE.UI then WE.UI:Refresh() end
-        MapPins:Refresh()
+        WE:RequestRefresh("pins", "ui")
         return
     end
 
-    if IsTracked(self.zoneKey, self.kind, self.pointKey) then
-        MapPins:ClearTarget()
-        return
-    end
-
-    activeTarget = {
-        mapID = self.mapID,
-        zoneKey = self.zoneKey,
-        kind = self.kind,
-        id = self.pointKey,
-        title = self.pointTitle,
-        x = self.coordX,
-        y = self.coordY,
-    }
-    -- Already explored by this character? Then finish on arrival instead of on discovery.
-    activeTarget.wasDone = IsTargetDoneForChar(activeTarget)
-    DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("trackingStarted"), self.pointTitle, self.coordX, self.coordY))
-    MapPins:Refresh()
-    MapPins:UpdateCompass()
+    MapPins:Track(self.zoneKey, {
+        kind = self.kind, key = self.pointKey, title = self.pointTitle, x = self.coordX, y = self.coordY,
+    }, self.mapID)
 end
 
 local function CreatePin(size)
@@ -338,7 +320,7 @@ function MapPins:Refresh()
         if viewedKey then
             local questsChanged = WE.Tracker:SyncCompletedQuests(viewedKey)
             local fogChanged = WE.Tracker:SyncFogOfWarOverlays(viewedMapID, viewedKey)
-            if (questsChanged or fogChanged) and WE.UI then WE.UI:Refresh() end
+            if questsChanged or fogChanged then WE:RequestRefresh("ui") end
             wanted[viewedKey] = { worldMapID = viewedMapID }
         end
     end
@@ -359,12 +341,37 @@ function MapPins:Refresh()
     end
 end
 
+MapPins.IsTracked = function(_, zoneKey, kind, id) return IsTracked(zoneKey, kind, id) end
+MapPins.GetPlaces = function(_, zoneKey) return BuildPinList(zoneKey) end
+
+-- Starts tracking a place ({ kind, key, title, x, y }); tracking it again cancels.
+function MapPins:Track(zoneKey, place, mapID)
+    if IsTracked(zoneKey, place.kind, place.key) then
+        self:ClearTarget()
+        return
+    end
+    activeTarget = {
+        mapID = mapID or WE:GetZoneMapID(zoneKey),
+        zoneKey = zoneKey,
+        kind = place.kind,
+        id = place.key,
+        title = place.title,
+        x = place.x,
+        y = place.y,
+    }
+    -- Already explored by this character? Then finish on arrival instead of on discovery.
+    activeTarget.wasDone = IsTargetDoneForChar(activeTarget)
+    DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("trackingStarted"), place.title, place.x, place.y))
+    WE:RequestRefresh("pins", "journal")
+    self:UpdateCompass()
+end
+
 function MapPins:ClearTarget()
     if activeTarget then
         DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("trackingCancelled"), activeTarget.title))
         activeTarget = nil
         if compassFrame then compassFrame:Hide() end
-        self:Refresh()
+        WE:RequestRefresh("pins", "journal")
     end
 end
 
@@ -390,6 +397,7 @@ function MapPins:UpdateCompass()
 
     local ctx = WE:GetCurrentZone()
     if not ctx or ctx.key ~= activeTarget.zoneKey then
+        compassFrame.bearing = nil
         compassFrame.text:SetText(string.format(WE:L("targetOtherZone"), activeTarget.title, WE:GetZoneDisplayName(activeTarget.zoneKey)))
         compassFrame:Show()
         return
@@ -409,10 +417,11 @@ function MapPins:UpdateCompass()
         DEFAULT_CHAT_FRAME:AddMessage(string.format(WE:L("trackingReached"), activeTarget.title))
         activeTarget = nil
         compassFrame:Hide()
-        self:Refresh()
+        WE:RequestRefresh("pins", "journal")
         return
     end
 
+    compassFrame.bearing = yards and WE.Tracker:GetBearing(ctx.mapID or activeTarget.mapID, px, py, activeTarget.x, activeTarget.y) or nil
     if yards then
         local distStr = self:FormatDistanceText(yards, meters)
         compassFrame.text:SetText(string.format(WE:L("compassDistFmt"), activeTarget.title, distStr))
@@ -420,41 +429,50 @@ function MapPins:UpdateCompass()
     end
 end
 
+-- Under the HUD, unless the player dragged it somewhere else.
+function MapPins:RestoreCompassPosition()
+    if not compassFrame or WE.Style.RestorePosition(compassFrame, "compassPos") then return end
+    compassFrame:ClearAllPoints()
+    compassFrame:SetPoint("TOP", (WE.UI and WE.UI.frame) or UIParent, "BOTTOM", 0, -4)
+end
+
 function MapPins:Init()
     if not self.available then
         DEFAULT_CHAT_FRAME:AddMessage(WE:L("pinsLibMissing"))
     elseif WorldMapFrame then
         WorldMapFrame:HookScript("OnShow", function()
-            lastViewedMapID = nil
-            MapPins:Refresh()
+            lastViewedMapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+            WE:RequestRefresh("pins")
         end)
         WorldMapFrame:HookScript("OnHide", function()
-            lastViewedMapID = nil
-            MapPins:Refresh()
+            lastViewedMapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+            WE:RequestRefresh("pins")
         end)
         -- Cheap numeric check: rebuild only when the viewed map actually changes.
         WorldMapFrame:HookScript("OnUpdate", function(frame)
             local id = frame.GetMapID and frame:GetMapID()
             if id ~= lastViewedMapID then
                 lastViewedMapID = id
-                MapPins:Refresh()
+                WE:RequestRefresh("pins")
             end
         end)
     end
 
     compassFrame = CreateFrame("Frame", "WorldExplorerCompass", UIParent, "BackdropTemplate")
-    compassFrame:SetSize(236, 26)
-    compassFrame:SetPoint("TOP", (WE.UI and WE.UI.frame) or UIParent, "BOTTOM", 0, -4)
-    compassFrame:EnableMouse(true)
-    if compassFrame.SetBackdrop then
-        compassFrame:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            tile = true, tileSize = 16, edgeSize = 10,
-            insets = { left = 2, right = 2, top = 2, bottom = 2 }
-        })
-        compassFrame:SetBackdropColor(0.05, 0.08, 0.12, 0.92)
-    end
+    compassFrame:SetSize(250, 30)
+    WE.Style.ApplyPanel(compassFrame, 12)
+    WE.Style.MakeMovable(compassFrame, "compassPos", true)
+    self:RestoreCompassPosition()
+
+    compassFrame.arrow = WE.Style.CreateArrow(compassFrame, 18)
+    compassFrame.arrow:SetPoint("LEFT", compassFrame, "LEFT", 9, 0)
+    local acc = 0
+    compassFrame:SetScript("OnUpdate", function(f, dt)
+        acc = acc + dt
+        if acc < 0.05 then return end
+        acc = 0
+        WE.Style.UpdateArrow(f.arrow, f.bearing)
+    end)
 
     local closeBtn = CreateFrame("Button", nil, compassFrame, "UIPanelCloseButton")
     closeBtn:SetSize(20, 20)
@@ -479,7 +497,7 @@ function MapPins:Init()
     compassFrame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     compassFrame.text = compassFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    compassFrame.text:SetPoint("LEFT", compassFrame, "LEFT", 8, 0)
+    compassFrame.text:SetPoint("LEFT", compassFrame, "LEFT", 32, 0)
     compassFrame.text:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
     compassFrame.text:SetJustifyH("CENTER")
     compassFrame.text:SetWordWrap(false)

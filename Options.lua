@@ -41,7 +41,7 @@ Options.DISTANCE_UNITS = { "BOTH", "METERS", "FEET" }
 
 function Options:InitDefaults()
     WorldExplorerCharDB = WorldExplorerCharDB or {}
-    -- before 0.10.0 the Journal had one "hide unvisited" checkbox
+    -- before 0.10.1 the Journal had one "hide unvisited" checkbox
     if WorldExplorerCharDB.journalHideUnvisited then WorldExplorerCharDB.journalFilter = "visited" end
     WorldExplorerCharDB.journalHideUnvisited = nil
     for k, v in pairs(CHAR_DEFAULTS) do

@@ -123,7 +123,7 @@ local Strings = {
         scopeLabel = "Tracking Scope:",
         scopeValAccount = "|cff00ccffAccount-wide|r",
         scopeValChar = "|cffffd100Current Character|r",
-        -- HUD, Journal and settings since 0.10.0
+        -- HUD, Journal and settings since 0.10.1
         ["continent_Eastern Kingdoms"] = "Eastern Kingdoms",
         continent_Kalimdor = "Kalimdor",
         foreverTag = "|cff00e5ff[F]|r",
@@ -309,7 +309,7 @@ local Strings = {
         scopeLabel = "Режим обліку:",
         scopeValAccount = "|cff00ccffВесь акаунт|r",
         scopeValChar = "|cffffd100Поточний персонаж|r",
-        -- HUD, журнал і налаштування від 0.10.0
+        -- HUD, журнал і налаштування від 0.10.1
         ["continent_Eastern Kingdoms"] = "Східні королівства",
         continent_Kalimdor = "Калімдор",
         foreverTag = "|cff00e5ff[Нова]|r",

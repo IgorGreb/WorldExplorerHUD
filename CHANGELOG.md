@@ -1,6 +1,7 @@
 # Changelog
 
-## 0.10.0
+## 0.10.1
+- The new windows announced for 0.10.0. The published v.0.10.0 package only contained the 0.9.0 changes (the full place list).
 - **New look:** all addon windows share one style: dark panel, bronze border, gold titles.
 - **New HUD:** one large progress bar and the **nearest unexplored place** with its distance and a direction arrow. Click the place to track it. Journal and settings now have visible buttons, and right-click opens a menu (it used to switch between character and account progress).
 - **Compact HUD** (`/we compact`), HUD size and background sliders. The HUD tooltip is much shorter; the long lists moved to the Journal.

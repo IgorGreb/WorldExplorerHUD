@@ -895,6 +895,64 @@ check(WE.Tracker:GetZoneStats("Elwynn Forest", false).mapPct == 100, "earned ach
 check(#chat == 0, "map data that arrives in bulk is not announced")
 C_MapExplorationInfo, CreateVector2D, GetAchievementInfo = nil, nil, nil
 
+-- WoW Forever redrew Eastern Plaguelands: its map pieces are elsewhere than on Classic's map
+local redrawnPieces, doneCriteria = {}, {}
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_MapExplorationInfo = {
+    GetExploredAreaIDsAtPosition = function() return nil end,
+    GetExploredMapTextures = function() return redrawnPieces end,
+}
+GetAchievementInfo = function(id)
+    return id, "Explore", 10, earned ~= nil, 1, 1, 26, "", 0, 0, "", false, earned
+end
+GetAchievementCriteriaInfoByID = function(_, criteriaID) return "", 43, doneCriteria[criteriaID] or false end
+WOW_PROJECT_CAMELOT = 99
+maps[1423] = { name = "Eastern Plaguelands", mapType = 3, parentMapID = 1415 }
+local function plaguelands(projectID)
+    WOW_PROJECT_ID = projectID
+    earned, redrawnPieces, doneCriteria = nil, {}, {}
+    load(nil); fire("ADDON_LOADED", "WorldExplorerHUD")
+    goTo(1423, 0.01, 0.01, "")
+end
+local function marked()
+    local rec, names = WE.Tracker:GetZoneRecords("Eastern Plaguelands"), {}
+    for name in pairs(rec and rec.discoveredSubzones or {}) do table.insert(names, name) end
+    table.sort(names)
+    return table.concat(names, ", ")
+end
+
+plaguelands(99)
+redrawnPieces = { { offsetX = 542, offsetY = 366 }, { offsetX = 409, offsetY = 353 } }
+fire("MAP_EXPLORATION_UPDATED")
+check(marked() == "Lake Mereldar, Tyr's Hand", "Forever: redrawn pieces mark their own places, not the old neighbours")
+redrawnPieces = {}
+for _, corner in ipairs({ { 0, 112 }, { 86, 221 }, { 111, 399 }, { 218, 313 }, { 203, 186 }, { 213, 405 }, { 331, 299 },
+    { 417, 259 }, { 409, 353 }, { 542, 366 }, { 644, 256 }, { 534, 247 }, { 609, 0 }, { 508, 160 }, { 352, 136 },
+    { 544, 62 }, { 485, 0 }, { 386, 34 }, { 341, 0 }, { 11, 19 }, { 125, 28 }, { 18, 0 } }) do
+    table.insert(redrawnPieces, { offsetX = corner[1], offsetY = corner[2] })
+end
+fire("MAP_EXPLORATION_UPDATED")
+check(WE.Tracker:GetZoneStats("Eastern Plaguelands", false).mapPct == 100, "Forever: every redrawn piece has its place")
+chat = {}
+SlashCmdList.WORLDEXPLORER("recheck")
+check(WE.Tracker:GetZoneStats("Eastern Plaguelands", false).mapPct == 100, "Forever: recheck keeps the redrawn zone's marks")
+
+plaguelands(99)
+doneCriteria = { [1091] = true }
+fire("MAP_EXPLORATION_UPDATED")
+check(marked() == "Light's Hope Chapel", "Forever: a place done in the Explore achievement is marked")
+plaguelands(99)
+earned, doneCriteria = false, { [1091] = true }
+fire("MAP_EXPLORATION_UPDATED")
+check(marked() == "", "Forever: places of an achievement earned by another character do not count")
+
+plaguelands(2)
+redrawnPieces, doneCriteria = { { offsetX = 537, offsetY = 367 } }, { [1091] = true }
+fire("MAP_EXPLORATION_UPDATED")
+check(marked() == "Corin's Crossing", "Classic: old positions, achievement places not used")
+maps[1423], WOW_PROJECT_ID, GetAchievementCriteriaInfoByID = nil, nil, nil
+C_MapExplorationInfo, CreateVector2D, GetAchievementInfo = nil, nil, nil
+
 -- Classic Era: areas the client does not know are hidden, but only if it knows any
 WOW_PROJECT_ID = 2
 C_Map.GetAreaInfo = function(id) return id ~= 87 and "Area" or nil end

@@ -541,11 +541,22 @@ function Tracker:SyncCompletedQuests(zoneKey)
 end
 
 -- Has this character earned the zone's "Explore <zone>" achievement? Achievements are
--- shared by the account, so one earned by another character does not count.
-local function ZoneAchievementEarned(meta)
-    if not (meta and meta.achievement and GetAchievementInfo) then return false end
+-- shared by the account, so one earned by another character does not count: "other".
+-- Returns "mine", "other", "open" (not earned yet), or nil when the client cannot tell.
+local function ZoneAchievementState(meta)
+    if not (meta and meta.achievement and GetAchievementInfo) then return nil end
     local ok, _, _, _, completed, _, _, _, _, _, _, _, _, earnedByMe = pcall(GetAchievementInfo, meta.achievement)
-    return ok and completed == true and earnedByMe ~= false
+    if not ok then return nil end
+    if not completed then return "open" end
+    return earnedByMe ~= false and "mine" or "other"
+end
+
+-- Is the place done in the zone's achievement? Only asked on WoW Forever, whose maps were
+-- redrawn: there a visited place can lack a map piece of its own.
+local function PlaceDoneInAchievement(meta, pt)
+    if not (pt.criteria and GetAchievementCriteriaInfoByID) then return false end
+    local ok, _, _, completed = pcall(GetAchievementCriteriaInfoByID, meta.achievement, pt.criteria)
+    return ok and completed == true
 end
 
 -- How far (map art pixels) a revealed piece's corner may sit from the database's:
@@ -556,6 +567,7 @@ local PIECE_TOLERANCE = 8
 -- true / false, or nil when the client cannot tell. A place is explored when
 --  * the zone's Explore achievement is earned by this character, or
 --  * its own piece of the map is revealed, or
+--  * WoW Forever: this character has done the place in that achievement, or
 --  * one of its own areas is explored where the place is. (Neighbouring areas overlap
 --    there, so another area's ID does not count.)
 function Tracker:GetExploredCheck(mapID, meta)
@@ -563,7 +575,10 @@ function Tracker:GetExploredCheck(mapID, meta)
         and CreateVector2D) then
         return function() return nil end
     end
-    if ZoneAchievementEarned(meta) then return function() return true end end
+    local achievement = ZoneAchievementState(meta)
+    if achievement == "mine" then return function() return true end end
+    -- once another character has earned it, its places say nothing about this one
+    local askAchievement = achievement == "open" and WE.IsForeverClient()
 
     local pieces = {}
     if C_MapExplorationInfo.GetExploredMapTextures then
@@ -578,6 +593,7 @@ function Tracker:GetExploredCheck(mapID, meta)
                 return true
             end
         end
+        if askAchievement and PlaceDoneInAchievement(meta, pt) then return true end
         local ok, ids = pcall(C_MapExplorationInfo.GetExploredAreaIDsAtPosition, mapID,
             CreateVector2D(pt.x / 100, pt.y / 100))
         if not ok then return nil end

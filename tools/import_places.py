@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Builds Data/Places.lua from OpenMap's Data/Forever/Explore.lua (MIT licence).
+"""Builds Data/Places.lua from OpenMap's Data/Forever/Explore.lua and Reveal.lua (MIT licence).
 
-That file lists every place of the game's "Explore <zone>" achievements, with
-positions taken from the WoW Forever client's own tables and terrain.
+Explore.lua lists every place of the game's "Explore <zone>" achievements, with
+positions taken from the WoW Forever client's own tables and terrain. Its map pieces
+are those of the zones' older art, the one Classic draws. Reveal.lua, next to it, has
+the pieces of the art WoW Forever draws, with the achievement criteria of each.
 
 usage: python3 tools/import_places.py <OpenMap checkout>/OpenMap/Data/Forever/Explore.lua
 """
@@ -13,6 +15,27 @@ import sys
 ACHIEVEMENT = re.compile(r"^\t\t\[(\d+)\] = \{ (\d+), \d+ \},\s+-- Explore (.+?)\s*$")
 PIECE = re.compile(
     r'^\t\t\t\["\d+:\d+:(\d+):(\d+)"\] = \{ (\d+), \{ ([\d, ]+) \}, ([\d.]+), ([\d.]+), .*\},\s+-- (.+?)\s*$')
+PIECE_ART = re.compile(r"^\t\[\d+\] = \{(.*)\},?$", re.M)
+PIECE_CRITERIA = re.compile(r'\["(\d+):(\d+):(\d+):(\d+)"\] = \{ (\d+), (\d+) \}')
+ART_WIDTH, ART_HEIGHT = 1002, 668
+PIECE_TOLERANCE = 8     # the same as in Tracker.lua
+
+# Places whose piece WoW Forever draws somewhere else: criteria ID -> place, matched by
+# hand and checked below (the place must lie on its piece). Eastern Plaguelands was
+# redrawn as a whole, so there no old corner may be trusted, even one that fits a piece.
+MOVED = {
+    "760": {950: "Dalaran", 955: "Lordamere Internment Camp"},
+    "771": {
+        1081: "Thondroril River", 1082: "The Marris Stead", 1083: "The Undercroft", 1084: "Crown Guard Tower",
+        1085: "The Fungal Vale", 1086: "Darrowshire", 1087: "The Infectis Scar", 1088: "Corin's Crossing",
+        1089: "Lake Mereldar", 1090: "Tyr's Hand", 1091: "Light's Hope Chapel", 1092: "Pestilent Scar",
+        1093: "The Noxious Glade", 1094: "Eastwall Tower", 1095: "Blackwood Lake", 1096: "Northdale",
+        1097: "Zul'Mashar", 1098: "Northpass Tower", 1099: "Quel'Lithien Lodge", 1100: "Terrordale",
+        1101: "Plaguewood", 1102: "Stratholme",
+    },
+    "772": {1109: "Southshore"},
+    "848": {1367: "Sargeron"},
+}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Data", "Places.lua")
 
 
@@ -20,8 +43,36 @@ def lua(text):
     return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def forever_pieces(source):
+    """achievement ID -> [(criteria ID, width, height, left, top)], for the art WoW Forever draws."""
+    found = {}
+    for art in PIECE_ART.findall(source.split("ns.MapRevealCriteria = {")[1]):
+        for width, height, left, top, achievement, criteria in PIECE_CRITERIA.findall(art):
+            found.setdefault(achievement, []).append(
+                (int(criteria), int(width), int(height), int(left), int(top)))
+    return found
+
+
+def match_piece(achievement, place, pieces):
+    """Extra Lua fields of a place: its achievement criteria and, if it moved, its Forever corner."""
+    name, x, y, _, old_left, old_top = place
+    moved = {moved_name: criteria for criteria, moved_name in MOVED.get(achievement, {}).items()}
+    if name in moved:
+        criteria, width, height, left, top = next(p for p in pieces if p[0] == moved[name])
+        if not (left <= x / 100 * ART_WIDTH <= left + width and top <= y / 100 * ART_HEIGHT <= top + height):
+            sys.exit("%s is not on its piece" % name)
+        return ", criteria = %d, forever = { left = %d, top = %d }" % (criteria, left, top)
+    near = [p for p in pieces if abs(p[3] - int(old_left)) <= PIECE_TOLERANCE
+            and abs(p[4] - int(old_top)) <= PIECE_TOLERANCE]
+    if len(near) > 1:
+        sys.exit("%s fits several pieces" % name)
+    return ", criteria = %d" % near[0][0] if near else ""
+
+
 def main():
     source = open(sys.argv[1], encoding="utf-8").read()
+    reveal = open(os.path.join(os.path.dirname(sys.argv[1]), "Reveal.lua"), encoding="utf-8").read()
+    criteria_pieces = forever_pieces(reveal)
     build = re.search(r"\(build ([\d.]+?)\)", source).group(1)
     zones, pieces = {}, 0
     for line in source.splitlines():
@@ -44,7 +95,8 @@ def main():
         "-- Source: OpenMap, https://github.com/openmap-world/openmap, game build %s." % build,
         "-- Copyright (c) 2026 OpenMap contributors, MIT License: see Data/LICENSE-OpenMap.txt.",
         "--   x, y: where to go, in map percent; areas: the game's area IDs that reveal the place;",
-        "--   left, top: corner of the revealed map piece, in map art pixels.",
+        "--   left, top: corner of the revealed map piece, in map art pixels;",
+        "--   criteria: the place in the achievement; forever: the piece's corner on WoW Forever's map, if it moved.",
         "",
         "local _, WE = ...",
         "",
@@ -58,9 +110,11 @@ def main():
         out.append("        mapID = %s," % zone["map"])
         out.append("        achievement = %s," % achievement)
         out.append("        places = {")
-        for name, x, y, areas, left, top in sorted(zone["places"]):
-            out.append("            { name = %s, x = %.2f, y = %.2f, areas = { %s }, left = %s, top = %s },"
-                       % (lua(name), x, y, areas, left, top))
+        for place in sorted(zone["places"]):
+            name, x, y, areas, left, top = place
+            extra = match_piece(achievement, place, criteria_pieces.get(achievement, []))
+            out.append("            { name = %s, x = %.2f, y = %.2f, areas = { %s }, left = %s, top = %s%s },"
+                       % (lua(name), x, y, areas, left, top, extra))
         out += ["        },", "    },"]
     out += ["}", ""]
     with open(OUT, "w", encoding="utf-8", newline="\n") as handle:

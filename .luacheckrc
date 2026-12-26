@@ -30,7 +30,7 @@ read_globals = {
     "C_AddOns", "C_Map", "C_MapExplorationInfo", "C_QuestLog", "C_Timer",
     "CreateFrame", "DEFAULT_CHAT_FRAME", "Enum", "GameTooltip", "UIParent", "Minimap",
     "WorldMapFrame", "ChatFontNormal", "GameFontNormal", "GameFontHighlight", "GameFontDisable",
-    "GetAchievementInfo", "GetAddOnMetadata", "GetCursorPosition", "GetLocale", "GetNumQuestLogEntries",
+    "GetAchievementCriteriaInfoByID", "GetAchievementInfo", "GetAddOnMetadata", "GetCursorPosition", "GetLocale", "GetNumQuestLogEntries",
     "GetPlayerFacing", "GetPlayerMapPosition", "GetQuestsCompleted", "GetRealZoneText", "GetRealmName",
     "GetSubZoneText", "IsQuestCompleted", "IsQuestFlagCompleted", "IsShiftKeyDown",
     "InterfaceOptions_AddCategory", "InterfaceOptionsFrame_OpenToCategory",

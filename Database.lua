@@ -40,12 +40,17 @@ end
 
 -- Joins the generated places (Data/Places.lua) to their zones.
 local function AttachPlaces()
-    local checkAreas = not WE.IsForeverClient() and C_Map and C_Map.GetAreaInfo
+    local isForever = WE.IsForeverClient()
+    local checkAreas = not isForever and C_Map and C_Map.GetAreaInfo
     for key, meta in pairs(WE.ZoneData) do
         local data = WE.PlaceData[key]
         meta.achievement = data and data.achievement
         meta.discoveryPoints = {}
         for _, place in ipairs(data and data.places or {}) do
+            -- WoW Forever redrew some maps, so the place's piece has another corner there.
+            if isForever and place.forever then
+                place.left, place.top = place.forever.left, place.forever.top
+            end
             if not checkAreas or ClientKnowsPlace(place) then
                 table.insert(meta.discoveryPoints, place)
             end

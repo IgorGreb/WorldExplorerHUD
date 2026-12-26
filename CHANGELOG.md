@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+- **Fixed (WoW Forever):** places you had visited could stay unexplored, most of all in Eastern Plaguelands. WoW Forever redrew that zone's map, and the addon still looked for the explored parts where they are on Classic's map. It now uses the new positions, also for Dalaran, Lordamere Internment Camp, Southshore and Sargeron. Missing marks appear when you enter the zone or open its map.
+- **Fixed (WoW Forever):** exploring Tyr's Hand could mark Corin's Crossing, and Lake Mereldar could mark The Infectis Scar. If you have such a mark, run `/we recheck` in Eastern Plaguelands.
+- **New (WoW Forever):** a place also counts as explored when your character has it in the zone's "Explore" achievement.
+- Nothing changes on Classic Era and TBC Anniversary.
+
 ## 0.10.1
 - The new windows announced for 0.10.0. The published v.0.10.0 package only contained the 0.9.0 changes (the full place list).
 - **New look:** all addon windows share one style: dark panel, bronze border, gold titles.
